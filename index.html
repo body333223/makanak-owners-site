@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ovpdlufldilameaoponb.supabase.co; img-src 'self' https://ovpdlufldilameaoponb.supabase.co; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="description" content="سجل شقتك أو سكن الطلاب في مكانك وتابع حالة إعلانك قبل الإطلاق.">
+<title>مكانك للملّاك | سجّل عقارك</title>
+<link rel="icon" href="logo.png"><link rel="stylesheet" href="style.css">
+<header><div class="wrap bar"><a href="./" class="brand"><img width="56" height="56" src="logo.png" alt="مكانك">للملّاك</a>
+<nav><a href="#how">طريقة التسجيل</a><a href="#faq">الأسئلة الشائعة</a></nav><button class="outline" id="login">تسجيل الدخول</button></div></header>
+<main id="landing">
+<section class="wrap hero">
+<div class="intro"><div class="tag">التسجيل المبكر للملّاك</div>
+<h1>عندك شقة فاضية؟<br><em>خلّيها على مكانك.</em></h1>
+<p>من شقة كاملة لسرير في سكن طلاب، اعرض عقارك بالسعر والمدة اللي تناسبك. سجّل من هنا وتابع إعلانك من غير ما تنزّل التطبيق.</p>
+<button class="primary" id="start">سجّل عقارك مجانًا <b>←</b></button>
+<small>بدون بطاقة بنكية أو رسوم تسجيل</small></div>
+<div class="photo"><img src="home.jpg" alt="غرفة معيشة مضيئة" fetchpriority="high">
+<div class="offer"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 17 7 29l9-5 9 5-3-12"/><circle cx="16" cy="11" r="9"/><path d="m12 11 3 3 5-6"/></svg><div><strong>أول ١٠٠ مالك مؤسّس</strong><small>٣ شهور بدون عمولة من يوم الإطلاق</small></div></div></div>
+</section>
+<section id="how"><div class="wrap"><h2>من التسجيل لحد النشر</h2>
+<div class="steps"><article><span>١</span><h3>اعمل حساب مالك</h3><p>سجّل بجوجل أو أكّد بريدك بكود، وضيف بيانات التواصل الخاصة بيك.</p></article>
+<article><span>٢</span><h3>ضيف تفاصيل السكن</h3><p>ارفع صور حقيقية، وحدّد المنطقة والسعر. تقدر تضيف موقع العقار لو حبيت.</p></article>
+<article><span>٣</span><h3>تابع المراجعة</h3><p>هنراجع الحساب والإعلان قبل النشر. لو فيه تعديل مطلوب هتلاقيه في صفحة عقاراتك.</p></article></div></div></section>
+<section id="faq" class="wrap"><h2>أسئلة الملّاك</h2>
+<details><summary>إمتى أكون مالك مؤسّس؟</summary>العضوية لأول ١٠٠ مالك يعتمد الفريق أول عقار ليهم. الميزة بتشمل أولوية الظهور ودعم مباشر وإعفاء من العمولة لأول ٣ شهور من إطلاق التطبيق.</details>
+<details><summary>هل رقم تليفوني وعنواني هيظهروا للناس؟</summary>الرقم للإدارة فقط. اكتب الحي في الإعلان من غير عنوان البيت. الموقع الدقيق اختياري، ومتاح للإدارة وللمستأجر بعد تأكيد الحجز.</details>
+<details><summary>هستلم الإيجار إزاي؟</summary>الحجز بيتسجل في مكانك والدفع مباشرة عند الاستلام. مكانك مش بيحصّل أو يضمن أي مبالغ في المرحلة دي.</details>
+<details><summary>هحتاج أسجل تاني لما التطبيق ينزل؟</summary>لأ، ادخل بنفس طريقة التسجيل وهتلاقي حسابك وعقاراتك.</details></section>
+</main>
+<main hidden id="account" class="wrap"></main>
+<footer><div class="wrap bar">مكانك للملّاك · مصر<button class="link" id="policy">الشروط والخصوصية</button></div></footer>
+<dialog id="sheet"><button id="close" aria-label="إغلاق">×</button><div id="content"></div><div role="alert" id="error"></div></dialog>
+<dialog id="terms"><h2>الشروط والخصوصية</h2><p>بالتسجيل بتقر بحقك في عرض السكن وبصحة البيانات والصور، وبتوافق على مراجعة فريق مكانك للحساب والإعلانات وإيقاف المخالفات. ممنوع إضافة أرقام أو روابط تواصل أو مستندات شخصية في الإعلان والصور والفيديو.</p><p>بنستخدم بريدك ورقمك لإدارة الحساب والتواصل الإداري، وبنحفظ البيانات على Supabase. صور السكن متاحة لمن يملك رابطها من وقت الرفع. الموقع الدقيق اختياري ويُعرض للإدارة وللمستأجر بعد تأكيد الحجز. تقدر تعدّل الإعلان من حسابك وتطلب حذف الحساب من إعدادات التطبيق.</p><p>الحجز يوثّق الاتفاق فقط، والدفع عند الاستلام مسؤولية الطرفين. التسجيل مجاني. شروط حملة الملاك المؤسسين موضحة أسفل الصفحة.</p><form method="dialog"><button>رجوع</button></form></dialog>
+<script src="app.js" defer></script></html>
