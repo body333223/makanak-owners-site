@@ -40,6 +40,7 @@ function alertInfo(a){
  case 'apartment_pending':return ['عقار بانتظار المراجعة','apartments','building'];
  case 'apartment':return ['تحديث عقار','apartments','building'];
  case 'support':return ['طلب دعم','support','message'];
+ case 'dispute':return ['نزاع حجز','dashboard','shield'];
  case 'report':return ['بلاغ جديد','requests','shield'];
  case 'booking':return ['تحديث حجز','bookings','calendar'];
  default:return ['تحديث حساب','users','users'];
@@ -50,7 +51,7 @@ function renderActivity(activity){
  const [title,tab,icon]=alertInfo(a);
  const stamp=a.createdAt||a.timestamp;
  const target=a.type==='apartment_pending'?'property':a.type==='support'?'ticket':'';
- const attr=target&&/^[a-f0-9-]{36}$/i.test(a.targetId)?'data-'+target+'="'+esc(a.targetId)+'"':'';
+ const attr=a.type==='dispute'?'data-dispute="true"':target&&/^[a-f0-9-]{36}$/i.test(a.targetId)?'data-'+target+'="'+esc(a.targetId)+'"':'';
  return `<button class="activity-row" data-tab="${tab}" ${attr}><span class="activity-icon">${ico(icon)}</span><span class="activity-copy"><strong>${title}</strong><small>${a.type==='report'?'راجع التفاصيل داخل البلاغات':esc(a.message||a.body||'')}</small></span><time>${stamp?date(stamp)+'<br>'+time(stamp):''}</time></button>`;
  }).join(''):empty('لسه مفيش نشاط جديد','هتظهر هنا آخر تحديثات المنصة.');
 }
@@ -380,6 +381,36 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  await api(team?'/admin/team-access':'/admin/owner-tag',{method:'POST',data:{uid:id,enabled,tag:name}});
  $('detailDialog').close();await refresh();toast('تم حفظ التعديل');break;
  }
+ case 'disputes59':{
+ const rows=await api('/admin/disputes');
+ const types={absence:'عدم حضور',condition:'مخالفة الوصف',other:'شكوى حجز'};
+ showDetail('نزاعات الحجوزات',rows.length?rows.map(r=>`<article class="case59"><strong>${esc(types[r.category]||'نزاع')} · ${esc(r.name)}</strong><p>${esc(r.details)}</p><small>حجز ${esc(r.stay)} · ${date(r.opened)}</small>${r.decision?'<p>القرار · '+esc(r.decision)+'</p>':'<textarea maxlength="500" placeholder="قرار الإدارة لمقدّم الشكوى" aria-label="قرار الإدارة"></textarea>'+btn('إبلاغ صاحب الشكوى وإغلاقها','resolve59',r.id)}</article>`).join(''):'لا توجد شكاوى حجز حالية','المفتوح أولًا · آخر ١٠٠ شكوى');break;
+ }
+ case 'resolve59':{
+ const details=element.closest('article').querySelector('textarea').value.trim();
+ if(details.length<3){toast('اكتب القرار الأول',true);return;}
+ if(!await ask('إرسال القرار وإغلاق الشكوى؟',details))return;
+ await api('/admin/disputes',{method:'POST',data:{id,details}});
+ $('detailDialog').close();toast('تم إبلاغ مقدّم الشكوى. حالة الحجز لم تتغير.');break;
+ }
+ case 'launch59':{
+ const x=await api('/admin/launch');
+ const fields={areas:'المدن والمحافظات المقترحة',universities:'الجامعات المقترحة',terms:'ملحق شروط الاستخدام',privacy:'ملحق سياسة الخصوصية'};
+ showDetail('التشغيل والإصدارات',`<div class="staff-compose">
+ <div class="ops-grid">${[['زوار العقارات اليوم',x.active],['أخطاء الخدمة خلال ٧ أيام',x.errors],['نزاعات مفتوحة',x.cases],['إلغاء المالك',x.hostCancellations],['إلغاء المستأجر',x.guestCancellations]].map(([k,v])=>'<div>'+k+'<b>'+num(v)+'</b></div>').join('')}</div>
+ <label>أقل إصدار مسموح من بيلد ٥٩ فأحدث · صفر للتعطيل<input type="number" min="0" max="999999" id="minimum59" value="${Number(x.minimum)}"></label>
+ <small>اكتب كل اقتراح في سطر مستقل. الإضافات القانونية تظهر داخل صفحة الشروط عند التشغيل التالي.</small>
+ ${Object.entries(fields).map(([k,label])=>`<label>${label}<textarea rows="4" maxlength="3000" id="${k}59">${esc(x[k]||'')}</textarea></label>`).join('')}
+ ${btn('مراجعة وحفظ','save59')}</div>`);break;
+ }
+ case 'save59':{
+ const input=$('minimum59');
+ if(!input.value||!input.checkValidity()){toast('اكتب رقم إصدار صحيح',true);return;}
+ const data={minimum:Number(input.value)};
+ for(const k of ['areas','universities','terms','privacy'])data[k]=$(k+'59').value.trim();
+ if(!await ask('تطبيق الإعدادات على مستخدمي مكانك؟',data.minimum>59?'ده هيمنع فتح نسخة ٥٩. تأكد إن التحديث متوفر.':'هيتم حفظ الإعدادات والنصوص المنشورة.'))return;
+ await api('/admin/launch',{method:'POST',data});$('detailDialog').close();toast('تم الحفظ');break;
+ }
  case 'history58':{
  const rows=await api('/admin/history');
  const titles={trusted_grant:'منح الثقة',trusted_remove:'سحب الثقة',founder_grant:'منح مؤسّس',founder_remove:'سحب مؤسّس',support_grant:'منح الدعم',support_remove:'سحب الدعم',announce:'تنبيه جماعي'};
@@ -412,7 +443,7 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  case 'request':{const r=find('requests',id);showDetail(kindLabels[r.kind]||'طلب خدمة',`<div class="detail-grid">${detail('المستخدم',r.userId)}${detail('تاريخ الطلب',date(r.createdAt))}${r.kind==='financing'?detail('قيمة الإيجار',money(r.data.totalRent))+detail('عدد الشهور',num(r.data.months)):detail('الملاحظات',r.data.notes||r.data.message||'—')}</div>${r.kind==='financing'?'<div class="notice"><p>هذا طلب اهتمام بالتمويل، وليس موافقة ائتمانية.</p></div>':''}<label>حالة المتابعة<select id="requestStatus">${Object.entries(requestLabels).map(([key,label])=>`<option value="${key}" ${key===r.data.status?'selected':''}>${label}</option>`).join('')}</select></label><div class="dialog-actions">${btn('حفظ المتابعة','saveRequest',id,'primary')}</div>`,'متابعة الطلب');break;}
  case 'saveRequest':await mutation('/requests/'+encoded+'/status','PATCH',{status:$('requestStatus').value});$('detailDialog').close();break;
 }}
-document.addEventListener('click',async event=>{const close=event.target.closest('[data-close]');if(close){$(close.dataset.close).close();return;}const theme=event.target.closest('button[data-theme]');if(theme){setTheme(theme.dataset.theme);savePreference('theme',theme.dataset.theme);return;}const nav=event.target.closest('[data-tab]');if(nav){await switchTab(nav.dataset.tab);if(nav.dataset.ticket&&adminToken&&currentTab==="support"){try{await openTicket(nav.dataset.ticket);}catch(error){toast(friendly(error),true);}}if(nav.dataset.property){try{await action('apartment',nav.dataset.property,nav);}catch(error){toast(friendly(error),true);}}return;}const button=event.target.closest('[data-action]');if(!button||button.disabled)return;button.disabled=true;try{await action(button.dataset.action,button.dataset.id||'',button);}catch(error){toast(friendly(error),true);}finally{button.disabled=false;}});
+document.addEventListener('click',async event=>{const close=event.target.closest('[data-close]');if(close){$(close.dataset.close).close();return;}const theme=event.target.closest('button[data-theme]');if(theme){setTheme(theme.dataset.theme);savePreference('theme',theme.dataset.theme);return;}const nav=event.target.closest('[data-tab]');if(nav){if(nav.dataset.dispute){try{await action('disputes59','',nav);}catch(error){toast(friendly(error),true);}return;}await switchTab(nav.dataset.tab);if(nav.dataset.ticket&&adminToken&&currentTab==="support"){try{await openTicket(nav.dataset.ticket);}catch(error){toast(friendly(error),true);}}if(nav.dataset.property){try{await action('apartment',nav.dataset.property,nav);}catch(error){toast(friendly(error),true);}}return;}const button=event.target.closest('[data-action]');if(!button||button.disabled)return;button.disabled=true;try{await action(button.dataset.action,button.dataset.id||'',button);}catch(error){toast(friendly(error),true);}finally{button.disabled=false;}});
 document.addEventListener('submit',async event=>{if(event.target.id!=='ticketReply')return;event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;try{await api('/support/tickets/'+encodeURIComponent(form.dataset.id)+'/messages',{method:'POST',data:{text:form.elements.text.value.trim()}});ticketDrafts.delete(form.dataset.id);form.elements.text.value='';await openTicket(form.dataset.id);toast('تم إرسال الرد');await refresh();}catch(error){form.querySelector('.form-error').textContent=friendly(error);}finally{button.disabled=false;}});
 window.addEventListener('unhandledrejection',event=>{event.preventDefault();toast(friendly(event.reason),true);});
 
