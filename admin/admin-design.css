@@ -413,3 +413,8 @@ label:has(#ticketAgent),[data-action="ticketAssign"],.support-private{display:no
 .ops-grid b {display:block;margin-top:6px;color:var(--primary);font-size:24px}
 .ops-status {display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:14px}
 #activityList{max-height:420px;overflow:auto;overscroll-behavior:contain}
+
+.staff-tools {display:flex;flex-wrap:wrap;gap:10px;margin-block:14px}
+.staff-compose,.staff-compose label {display:grid;gap:12px}
+.staff-compose :is(textarea,select){font:inherit;border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);background:var(--bg);width:100%}
+.support-only [data-tab]:not([data-tab="support"]),.support-only [data-action="addAgent"]{display:none!important}
