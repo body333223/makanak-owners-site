@@ -404,3 +404,12 @@ button, a, input, select, textarea { scroll-margin-block: 100px; }
 .dev-env{position:fixed;bottom:0;inset-inline-end:0;padding:3px 10px;background:#084742;color:#fff;z-index:1000;font:12px monospace;pointer-events:none}
 [data-tab="agents"],[data-action="deleteUser"],[data-action="openPlatformReset"],[href="/support/"],#resetRecipient,
 label:has(#ticketAgent),[data-action="ticketAssign"],.support-private{display:none!important}
+
+.ops-panel {margin-block:18px}
+.ops-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:10px}
+.ops-grid button {text-align:start;padding:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;font:inherit;cursor:pointer}
+.ops-grid button:is(:hover,:focus-visible){border-color:var(--primary);background:var(--tint)}
+.ops-grid span,.ops-status{font-size:13px;color:var(--muted)}
+.ops-grid b {display:block;margin-top:6px;color:var(--primary);font-size:24px}
+.ops-status {display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:14px}
+#activityList{max-height:420px;overflow:auto;overscroll-behavior:contain}
