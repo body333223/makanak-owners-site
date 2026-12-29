@@ -341,7 +341,26 @@ $('bannerForm').elements.photo.onchange=event=>{if(previewUrl)URL.revokeObjectUR
 $('bannerDialog').addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;$('bannerForm').reset();});
 $('bannerForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('bannerError').textContent='';try{let imageUrl=form.elements.imageUrl.value;const file=form.elements.photo.files[0];if(file)imageUrl=await uploadAdminImage(file);if(!imageUrl)throw new Error('اختر صورة للشريحة');if(!safeImage(imageUrl))throw new Error('صورة غير صالحة');const data={imageUrl,sortOrder:Number(form.elements.sortOrder.value),rentType:form.elements.rentType.value,enabled:form.elements.enabled.checked};for(const key of ['titleAr','titleEn','subtitleAr','subtitleEn'])data[key]=form.elements[key].value.trim();const id=form.elements.id.value;await api('/admin/banners'+(id?'/'+encodeURIComponent(id):''),{method:id?'PUT':'POST',data});$('bannerDialog').close();toast('تم حفظ الشريحة');await refresh();}catch(error){$('bannerError').textContent=friendly(error);}finally{button.disabled=false;}};
 $('agentForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('agentError').textContent='';try{await api('/admin/agents',{method:'POST',data:{name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),password:form.elements.password.value,shift:form.elements.shift.value,role:'support'}});form.elements.password.value='';$('agentDialog').close();toast('تم إنشاء حساب الدعم');await refresh();}catch(error){$('agentError').textContent=friendly(error);}finally{button.disabled=false;}};$('agentDialog').addEventListener('close',()=>$('agentForm').reset());
-function exportData(tab,list=selectedData(tab)){if(!list.length){toast('لا توجد بيانات للتصدير');return;}const keys={regions:['region','total','cancelled','completed'],apartments:['id','title','city','housingCategory','listingType','studentGender','university','currentResidents','studentCapacity','roomCapacity','availableBeds','semesterPrice','academicYearPrice','semesterMonths','academicYearMonths','monthlyPrice','reviewStatus','reviewReason','isVerified','isFeatured','isAvailable'],bookings:['id','apartmentTitle','tenantName','totalAmount','status','startDate','endDate'],users:['name','email','phone','role','status','kycStatus'],identity:['name','email','documentType','kycStatus'],support:['id','subject','userName','status','assignedAgentName'],banners:['titleAr','titleEn','rentType','sortOrder','enabled'],requests:['id','userId','kind','createdAt'],agents:['name','email','status']}[tab];const cell=value=>{let text=String(value??'');if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[keys.map(cell).join(','),...list.map(item=>keys.map(key=>cell(item[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='makanak-'+tab+'-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تنزيل البيانات');}
+function exportData(tab,list=selectedData(tab)){if(!list.length){toast('لا توجد بيانات للتصدير');return;}const keys={interest60:['city','n'],regions:['region','total','cancelled','completed'],apartments:['id','title','city','housingCategory','listingType','studentGender','university','currentResidents','studentCapacity','roomCapacity','availableBeds','semesterPrice','academicYearPrice','semesterMonths','academicYearMonths','monthlyPrice','reviewStatus','reviewReason','isVerified','isFeatured','isAvailable'],bookings:['id','apartmentTitle','tenantName','totalAmount','status','startDate','endDate'],users:['name','email','phone','role','status','kycStatus'],identity:['name','email','documentType','kycStatus'],support:['id','subject','userName','status','assignedAgentName'],banners:['titleAr','titleEn','rentType','sortOrder','enabled'],requests:['id','userId','kind','createdAt'],agents:['name','email','status']}[tab];const cell=value=>{let text=String(value??'');if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[keys.map(cell).join(','),...list.map(item=>keys.map(key=>cell(item[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='makanak-'+tab+'-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تنزيل البيانات');}
+async function openCompany(offset=0){
+ const x=await api('/admin/site?offset='+offset);
+ if(offset>0&&!x.contacts.length)return openCompany(0);
+ const maximum=Math.max(1,...x.days.map(row=>row.count));
+ const date=value=>new Date(value).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric',timeZone:'Africa/Cairo'});
+ showDetail('الموقع وقائمة الانتظار',`<div class="staff-compose company60">
+ <div class="ops-grid">${[['مسجّلين في الانتظار',x.total],['منهم طلاب',x.students],['ملّاك مؤسسون',x.founders],['طلبات حجز معلّقة لأكثر من يوم',x.pendingDay]].map(([key,value])=>'<div>'+key+'<b>'+num(value)+'</b></div>').join('')}</div>
+ <h3>طلبات الحجز خلال آخر أسبوع</h3>
+ <div class="trend60" dir="ltr">${x.days.map(day=>`<div><b>${num(day.count)}</b><meter aria-label="${date(day.day)}" min="0" max="${maximum}" value="${day.count}"></meter><small>${date(day.day)}</small></div>`).join('')}</div>
+ <details><summary>تحرير مقدمة الموقع</summary>
+ <label>العنوان<input id="headline60" maxlength="48" value="${esc(x.headline)}"></label>
+ <label>الوصف<textarea id="intro60" rows="4" maxlength="180">${esc(x.intro)}</textarea></label>
+ ${btn('معاينة ونشر','publish60')}</details>
+ <h3>أعلى المناطق في قائمة الانتظار</h3>
+ <p>${x.regions.map(row=>esc(row.city)+' ('+num(row.n)+')').join(' · ')||'مفيش تسجيلات حتى الآن'}</p>
+ <h3>طلبات إشعار الإطلاق</h3><small>البريد لإشعار الإطلاق فقط. الحذف التلقائي بعد ٩٠ يومًا. لم يتم إرسال أي رسائل.</small>
+ ${x.contacts.map(c=>`<article><div><bdi>${esc(c.email)}</bdi><br><small>${esc(c.city)} · ${c.category==='students'?'طلاب':'سكن عام'} · ${date(c.joined)}</small></div>${btn('حذف','remove60',c.id)}</article>`).join('')}
+ <div>${offset?btn('السابق','company60',offset-25):''} ${offset+25<x.total?btn('التالي','company60',offset+25):''} ${x.regions.length?btn('تصدير ملخص أعلى المناطق','summary60'):''}</div></div>`,'بيانات مباشرة من موقع مكانك');
+}
 async function action(name,id,element){const encoded=encodeURIComponent(id);switch(name){
  case 'logout':await logout();break;
  case 'export':exportData(element.dataset.list);break;
@@ -392,6 +411,20 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  if(!await ask('إرسال القرار وإغلاق الشكوى؟',details))return;
  await api('/admin/disputes',{method:'POST',data:{id,details}});
  $('detailDialog').close();toast('تم إبلاغ مقدّم الشكوى. حالة الحجز لم تتغير.');break;
+ }
+ case 'company60':await openCompany(Number(id)||0);break;
+ case 'summary60':exportData('interest60',(await api('/admin/site')).regions);break;
+ case 'remove60':{
+ if(!await ask('حذف طلب الانتظار؟','هيتم مسح بيانات الطلب نهائيًا من القائمة.'))return;
+ await api('/admin/waitlist/remove',{method:'POST',data:{id}});
+ await openCompany();break;
+ }
+ case 'publish60':{
+ const headline=$('headline60').value.trim(),intro=$('intro60').value.trim();
+ if(headline.length<4||intro.length<8){toast('اكتب ٤ حروف على الأقل للعنوان و٨ للوصف',true);return;}
+ if(!await ask('نشر التعديل على الموقع؟',headline+' · '+intro))return;
+ await api('/admin/site',{method:'POST',data:{headline,intro}});
+ toast('تم نشر مقدمة الموقع');$('detailDialog').close();break;
  }
  case 'launch59':{
  const x=await api('/admin/launch');

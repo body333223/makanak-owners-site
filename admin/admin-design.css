@@ -422,3 +422,13 @@ label:has(#ticketAgent),[data-action="ticketAssign"],.support-private{display:no
 .case59 {padding-block:16px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .case59 textarea,.staff-compose input{width:100%;margin-block:10px;padding:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;font:inherit}
 .case59 textarea{min-height:100px}
+
+.company60 {overflow-wrap:anywhere}
+.company60 summary {cursor:pointer;color:var(--primary);font-weight:bold;padding:12px 0}
+.company60 article {display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:12px 0}
+.company60 article div {min-width:0}
+.company60 label {display:grid;gap:6px;margin:12px 0}
+.company60 input,.company60 textarea {width:100%;min-width:0;color:var(--ink);background:var(--bg)}
+.trend60 {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.trend60 meter {display:block;width:100%;min-width:0;accent-color:var(--primary)}
+.trend60 small {font-size:11px}
