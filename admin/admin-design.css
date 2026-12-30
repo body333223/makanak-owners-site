@@ -432,3 +432,11 @@ label:has(#ticketAgent),[data-action="ticketAssign"],.support-private{display:no
 .trend60 {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .trend60 meter {display:block;width:100%;min-width:0;accent-color:var(--primary)}
 .trend60 small {font-size:11px}
+
+.web61 label,.web61 .letter{display:grid;gap:7px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.web61 .letter p,#confirmDialog #confirmMessage{white-space:pre-wrap;overflow-wrap:anywhere}
+.web61 .letter p{line-height:1.8;margin:6px 0}
+.web61 .letter a{justify-self:end}
+.web61 .letter a,.web61>a{color:inherit;text-decoration:underline}
+.web61 select,.web61 input,.web61 textarea{width:100%;min-width:0;max-width:100%;font:inherit}
+#confirmDialog #confirmMessage{max-height:52vh;overflow:auto}

@@ -228,7 +228,7 @@ async function enter(me) {
   sheet.close();
   $("landing").hidden = true;
   $("account").hidden = false;
-  document.querySelector("nav").hidden = true;
+  $("start").hidden = true;
   $("login").textContent = "خروج";
   $("login").onclick = () =>
     run(async () => {
@@ -503,4 +503,11 @@ $("login").onclick = () => auth(true);
 const query = new URLSearchParams(location.search);
 if (query.has("code") || query.has("error")) {
   run(() => callback(query.get("code")));
-} else if (token) run(async () => enter(await api("/auth/me")));
+} else if (token && location.pathname.startsWith("/owners/")) {
+  run(async () => enter(await api("/auth/me")));
+} else if (token) {
+  $("login").textContent = "حسابي";
+  $("start").textContent = "إدارة عقاراتي";
+  $("login").onclick = $("start").onclick = () => location.assign("/owners/");
+} else if (query.get("mode") === "login") auth(true);
+else if (query.get("mode") === "register") auth();

@@ -91,7 +91,7 @@ async function api(path,{method='GET',data,body,auth=true,timeoutMs}={}){
   const response=await fetch(devBase+path,{method,body,headers,signal:controller.signal,cache:'no-store',redirect:'error'});
   if(auth&&generation!==sessionGeneration)throw new Error('تغيرت جلسة الإدارة');
   if(response.status===401&&auth){resetSession();throw new Error('انتهت الجلسة، سجل دخولك من جديد');}
-  if(!response.ok){let message=response.status===403?'حسابك لا يملك صلاحية تنفيذ هذه العملية':response.status===413?'الصورة كبيرة، اختر صورة أصغر':response.status===429?'طلبات كثيرة، انتظر قليلًا وحاول مرة أخرى':'تعذر إتمام الطلب، حاول مرة أخرى';if(response.status<500){try{const result=await response.json();if(typeof result.message==='string')message=result.message;}catch{}}throw new Error(message);}
+  if(!response.ok){let message=response.status===403?'حسابك لا يملك صلاحية تنفيذ هذه العملية':response.status===413?'الصورة كبيرة، اختر صورة أصغر':response.status===429?'طلبات كثيرة، انتظر قليلًا وحاول مرة أخرى':'تعذر إتمام الطلب، حاول مرة أخرى';if(response.status<500){try{const result=await response.json();if(typeof result.message==='string')message=result.message;}catch{}}throw Object.assign(new Error(message),{status:response.status});}
   if(response.status===204)return null;const text=await response.text();
   if(auth&&generation!==sessionGeneration)throw new Error('تغيرت جلسة الإدارة');
   return text?JSON.parse(text):null;
@@ -350,6 +350,50 @@ $('bannerDialog').addEventListener('close',()=>{if(previewUrl)URL.revokeObjectUR
 $('bannerForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('bannerError').textContent='';try{let imageUrl=form.elements.imageUrl.value;const file=form.elements.photo.files[0];if(file)imageUrl=await uploadAdminImage(file);if(!imageUrl)throw new Error('اختر صورة للشريحة');if(!safeImage(imageUrl))throw new Error('صورة غير صالحة');const data={imageUrl,sortOrder:Number(form.elements.sortOrder.value),rentType:form.elements.rentType.value,enabled:form.elements.enabled.checked};for(const key of ['titleAr','titleEn','subtitleAr','subtitleEn'])data[key]=form.elements[key].value.trim();const id=form.elements.id.value;await api('/admin/banners'+(id?'/'+encodeURIComponent(id):''),{method:id?'PUT':'POST',data});$('bannerDialog').close();toast('تم حفظ الشريحة');await refresh();}catch(error){$('bannerError').textContent=friendly(error);}finally{button.disabled=false;}};
 $('agentForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('agentError').textContent='';try{await api('/admin/agents',{method:'POST',data:{name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),password:form.elements.password.value,shift:form.elements.shift.value,role:'support'}});form.elements.password.value='';$('agentDialog').close();toast('تم إنشاء حساب الدعم');await refresh();}catch(error){$('agentError').textContent=friendly(error);}finally{button.disabled=false;}};$('agentDialog').addEventListener('close',()=>$('agentForm').reset());
 function exportData(tab,list=selectedData(tab)){if(!list.length){toast('لا توجد بيانات للتصدير');return;}const keys={periods60:['الفترة','البداية','الطلبات','المعلّقة','المكتملة','الملغاة'],interest60:['city','n'],regions:['region','total','cancelled','completed'],apartments:['id','title','city','housingCategory','listingType','studentGender','university','currentResidents','studentCapacity','roomCapacity','availableBeds','semesterPrice','academicYearPrice','semesterMonths','academicYearMonths','monthlyPrice','reviewStatus','reviewReason','isVerified','isFeatured','isAvailable'],bookings:['id','apartmentTitle','tenantName','totalAmount','status','startDate','endDate'],users:['name','email','phone','role','status','kycStatus'],identity:['name','email','documentType','kycStatus'],support:['id','subject','userName','status','assignedAgentName'],banners:['titleAr','titleEn','rentType','sortOrder','enabled'],requests:['id','userId','kind','createdAt'],agents:['name','email','status']}[tab];const cell=value=>{let text=String(value??'');if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[keys.map(cell).join(','),...list.map(item=>keys.map(key=>cell(item[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='makanak-'+tab+'-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تنزيل البيانات');}
+async function websiteEditor(slug='about'){
+ const [defaults,{pages}]=await Promise.all([
+  fetch('/content.json?v=61',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('تعذر تحميل الصفحات');return r.json();}),
+  api('/admin/pages')
+ ]);
+ const render=key=>{
+  const p={...defaults[key],...pages[key]};
+  const store=key==='download';
+  showDetail('صفحات الموقع',`<div class="staff-compose company60 web61">
+  <label>الصفحة<select id="webSlug">${Object.entries(defaults).map(([v,o])=>`<option value="${esc(v)}" ${v===key?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label>
+  <a href="/${encodeURI(key)}/" target="_blank" rel="noopener">افتح الصفحة الحالية ↗</a>
+  <label>العنوان<input id="webTitle" maxlength="72" value="${esc(p.title)}"></label>
+  <label>المقدمة<textarea id="webIntro" maxlength="300" rows="4">${esc(p.intro)}</textarea></label>
+  <label>نص إضافي أو إعلان للزوّار (اختياري)<textarea id="webNote" maxlength="1200" rows="5">${esc(p.note)}</textarea></label>
+  ${store?`<label>رابط App Store الرسمي<input dir="ltr" id="webIOS" type="url" value="${esc(p.ios)}"></label>
+  <label>رابط Google Play الرسمي<input dir="ltr" id="webAndroid" type="url" value="${esc(p.android)}"></label>
+  <small>استخدم رابط المتجر المباشر بدون رموز تتبع. سيختفي زر المتجر عند ترك الرابط فارغًا.</small>`:''}
+  <div class="staff-tools">${btn('معاينة ونشر','webPublish',p.revision||0,'primary')}${btn('استرجاع النص الأصلي','webDefault')}</div>
+  <small>المقدمة الرئيسية من «الموقع وقائمة الانتظار». تعديل النص هنا لا يغيّر ملف PDF.</small></div>`,'موقع مكانك');
+  $('webSlug').onchange=()=>render($('webSlug').value);
+  const reset=document.querySelector('[data-action="webDefault"]');
+  reset.onclick=event=>{
+   event.stopPropagation();
+   $('webTitle').value=defaults[key].title;$('webIntro').value=defaults[key].intro;$('webNote').value='';
+  };
+ };
+ render(Object.hasOwn(defaults,slug)?slug:'about');
+}
+async function websiteInbox(offset=0){
+ const x=await api('/admin/web-inbox?offset='+offset);
+ if(offset&&!x.items.length)return websiteInbox(0);
+ const labels={support:'الدعم',owners:'الملّاك',privacy:'الخصوصية',careers:'الوظائف',partners:'الشراكات',media:'الإعلام'};
+ showDetail('رسائل الموقع',`<div class="staff-compose company60 web61" data-offset="${offset}">
+ <h3>الجديدة ${num(x.unread)} · الكل ${num(x.total)}</h3>
+ <small>رسائل نموذج التواصل · تُحذف بعد ٩٠ يومًا. تغيير الحالة لا يرسل بريدًا للزائر.</small>
+ ${x.items.map(m=>`<article class="letter">
+ <strong>${esc(labels[m.topic])} · ${esc(m.sender)} · ${({new:'جديدة',read:'مقروءة',closed:'مغلقة'})[m.state]}</strong>
+ <small>${new Date(m.created).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'})}</small>
+ <a dir="ltr" href="mailto:${encodeURIComponent(m.email)}">${esc(m.email)}</a><p>${esc(m.message)}</p>
+ <div class="staff-tools">${m.state==='new'?btn('تمت القراءة','webRead',m.id):''}
+ ${m.state==='closed'?btn('إعادة فتح','webNew',m.id):btn('إغلاق الطلب','webClose',m.id)}
+ ${btn('حذف','webDelete',m.id)}</div></article>`).join('')||'<p>مفيش رسائل حتى الآن.</p>'}
+ <div class="staff-tools">${offset?btn('السابق','webInbox',offset-15):''}${offset+15<x.total?btn('التالي','webInbox',offset+15):''}</div></div>`,'موقع مكانك');
+}
 async function openCompany(offset=0){
  const x=await api('/admin/site?offset='+offset);
  if(offset>0&&!x.contacts.length)return openCompany(0);
@@ -435,6 +479,31 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  if(!rows?.length){toast('تعذّر تحميل التقرير',true);return;}
  exportData('periods60',rows.map(r=>({'الفترة':r.kind==='day'?'يوم':'شهر','البداية':r.day,'الطلبات':r.requests,'المعلّقة':r.pending,'المكتملة':r.completed,'الملغاة':r.cancelled})));
  break;
+ }
+ case 'webEdit':await websiteEditor();break;
+ case 'webPublish':{
+  const slug=$('webSlug').value,title=$('webTitle').value.trim(),intro=$('webIntro').value.trim(),note=$('webNote').value.trim();
+  const ios=$('webIOS')?.value.trim()||'',android=$('webAndroid')?.value.trim()||'';
+  if(title.length<3||intro.length<8){toast('اكتب ٣ حروف على الأقل للعنوان و٨ للمقدمة',true);return;}
+  if((ios&&!/^https:\/\/apps\.apple\.com\/(?:[a-z]{2}\/)?app\/(?:[^/?#\s]+\/)?id\d+$/.test(ios))||
+   (android&&!/^https:\/\/play\.google\.com\/store\/apps\/details\?id=[a-zA-Z0-9_.]{3,160}$/.test(android))){
+   toast('راجع روابط المتاجر الرسمية واحذف معلومات التتبع',true);return;
+  }
+  if(!await ask('نشر على صفحة '+$('webSlug').selectedOptions[0].text+'؟',[title,intro,note,ios,android].filter(Boolean).join('\n')))return;
+  try{
+   await api('/admin/pages',{method:'POST',data:{slug,title,intro,note,ios,android,revision:Number(id)}});
+  }catch(error){
+   if(error.status===409){toast('حصل تعديل تاني. افتح الصفحة من جديد وراجع آخر نسخة.',true);return;}
+   throw error;
+  }
+  toast('تم نشر الصفحة');$('detailDialog').close();break;
+ }
+ case 'webInbox':await websiteInbox(Number(id)||0);break;
+ case 'webRead':case 'webNew':case 'webClose':case 'webDelete':{
+  const offset=Number(document.querySelector('.web61').dataset.offset);
+  if(name==='webDelete'&&!await ask('حذف الرسالة؟','هيتم حذف الرسالة وبيانات التواصل نهائيًا.'))return;
+  await api('/admin/web-inbox',{method:'POST',data:{id,state:({webRead:'read',webNew:'new',webClose:'closed',webDelete:'delete'})[name]}});
+  await websiteInbox(offset);break;
  }
  case 'company60':await openCompany(Number(id)||0);break;
  case 'summary60':exportData('interest60',(await api('/admin/site')).regions);break;

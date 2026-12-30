@@ -8,24 +8,85 @@
   if(!result.ok)throw Error(String(result.status));
   return result.json();
  }
- el('joinOwner').onclick=()=>el('start').click();
- el('studentWait').onclick=()=>el('waitType').value='students';
- if(sessionStorage.ownerAccess||new URLSearchParams(location.search).has('code'))return;
- read('site').then(data=>{
-  el('headline').textContent=data.headline;
-  el('aboutSite').textContent=data.intro;
+ const page=document.body.dataset.page, query=new URLSearchParams(location.search);
+ const source=query.get('utm_source');
+ if(source&&/^[\w-]{1,35}$/.test(source)) sessionStorage.campaign=source;
+ const routes={wait:'waitlist',discover:'discover',students:'students',help:'help',about:'about',founders:'founders',renters:'renters',faq:'faq',how:'how',owners:'owners'};
+ const hash=location.hash.slice(1);
+ if(!page&&Object.hasOwn(routes,hash)&&!query.has('code')&&!query.has('error')){
+   location.replace('/'+routes[hash]+'/'+location.search);return;
+ }
+ const menu=el('menu'),toggle=el('toggle'),extra=el('extra');
+ function openMenu(open){
+  menu.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));if(!open)extra.open=false;
+ }
+ toggle.onclick=()=>openMenu(!menu.classList.contains('open'));
+ document.addEventListener('click',event=>{
+  if(!event.target.closest('#extra'))extra.open=false;
+  if(!event.target.closest('.top'))openMenu(false);
+ });
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')openMenu(false);});
+ menu.querySelectorAll('a').forEach(a=>{if(a.pathname===location.pathname)a.setAttribute('aria-current','page');});
+ if(el('login'))el('login').addEventListener('click',()=>openMenu(false));
+ if(el('register')){
+  el('register').onclick=()=>el('start').click();
+  el('signIn').onclick=()=>el('login').click();
+ }
+ if(sessionStorage.ownerAccess&&page&&page!=='owners'){
+  menu.querySelector('.plain').textContent='حسابي';
+  document.querySelector('.top .cta').textContent='إدارة عقاراتي';
+ }
+ if(!page||page==='founders')read('site').then(data=>{
+  if(!page){
+   el('headline').textContent=data.headline;
+   el('aboutSite').textContent=data.intro;
+   return;
+  }
   const count=Number(data.founders);
   if(!Number.isInteger(count)||count<0||count>100)return;
-  const line=count.toLocaleString('ar-EG')+' من ١٠٠ مالك مؤسس';
-  el('ownerCount').textContent=line+' ←';
-  el('founderText').textContent=count===100?'اكتمل عدد المؤسسين. تسجيل الملاك العادي متاح.':line;
-  el('progress60').value=count;
-  el('progress60').hidden=false;
- }).catch(()=>{ /* Static introduction stays available offline. */ });
+  el('founderText').textContent=count===100?'اكتمل عدد المؤسسين. تسجيل الملاك العادي متاح.':count.toLocaleString('ar-EG')+' من ١٠٠ مالك مؤسّس';
+  el('progress60').value=count;el('progress60').hidden=false;
+ }).catch(()=>{});
+ if(page&&el('headline'))read('pages').then(data=>{
+  const copy=data.pages[page];
+  if(!copy)return;
+  el('headline').textContent=copy.title;
+  el('aboutSite').textContent=copy.intro;
+  if(copy.note){el('notice').textContent=copy.note;el('notice').hidden=false;}
+  if(page==='download'){
+   const stores=[];
+   for(const [url,host,label] of [[copy.ios,'apps.apple.com','App Store'],[copy.android,'play.google.com','Google Play']]){
+    if(!url||new URL(url).origin!=='https://'+host)continue;
+    const a=document.createElement('a');a.href=url;a.className='cta';a.textContent=label;stores.push(a);
+   }
+   if(stores.length)el('storeLinks').replaceChildren(...stores);
+  }
+ }).catch(()=>{ /* Keep the published static text when offline. */ });
+ if(page==='contact'){
+  const topic=el('topic');
+  if(Array.from(topic.options).some(x=>x.value===query.get('topic')))topic.value=query.get('topic');
+  el('contactForm').onsubmit=async event=>{
+   event.preventDefault();
+   const form=event.target,button=form.querySelector('button'),status=el('result');
+   if(button.disabled)return;
+   button.disabled=true;status.textContent='بنرسل الرسالة…';
+   try{
+    await read('contact',{email:el('mail').value.trim(),sender:el('sender').value.trim(),topic:topic.value,message:el('message').value.trim(),company:el('company').value,consent:el('optin').checked});
+    form.reset();status.textContent='وصلت رسالتك لفريق مكانك. شكرًا لتواصلك معانا.';
+   }catch(error){
+    status.textContent=error.message==='429'?'انتظر شوية قبل إرسال رسالة تانية.':error.message==='400'?'راجع الاسم والبريد ونص الرسالة.':'تعذّر الإرسال. حاول تاني أو راسلنا على البريد.';
+   }finally{button.disabled=false;}
+  };
+ }
+ if(page==='discover'){
  const list=el('listing60'), more=el('more60'), choices=el('choices');
- let listings=[], filter='all',limit=6;
+ let listings=[], filter=query.get('type')==='students'?'students':'all',limit=6;
+ const search=el('search');
+ search.oninput=()=>{limit=6;draw();};
  function draw(){
-  const matches=listings.filter(item=>filter==='all'||(item.housingCategory==='students'?'students':'general')===filter);
+  for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.type===filter));
+   const word=search.value.trim().toLowerCase();
+   const matches=listings.filter(item=>[item.city,item.title,item.university].join(' ').toLowerCase().includes(word)).filter(item=>filter==='all'||(item.housingCategory==='students'?'students':'general')===filter);
   list.replaceChildren();
   for(const home of matches.slice(0,limit)){
    const card=document.createElement('a');
@@ -43,9 +104,9 @@
    card.append(place,title,cost);list.append(card);
   }
   if(!matches.length){
-   const empty=document.createElement('a');empty.href='#wait';
+   const empty=document.createElement('a');empty.className='empty';empty.href='/waitlist/?type='+filter;
    empty.textContent='مفيش عروض متاحة في القسم ده حاليًا. سجّل اهتمامك بالإطلاق ←';
-   empty.onclick=()=>el('waitType').value=filter==='students'?'students':'general';
+
    list.append(empty);
   }
   more.hidden=matches.length<=limit;
@@ -70,6 +131,9 @@
   }
  }
  load();
+ }
+ if(page!=='waitlist')return;
+ if(query.get('type')==='students')el('waitType').value='students';
  el('waitForm').onsubmit=async event=>{
   event.preventDefault();
   const form=event.target,button=form.querySelector('button'),status=el('waitMsg');
