@@ -190,13 +190,13 @@ $('loginForm').onsubmit=async event=>{event.preventDefault();const form=event.ta
 function closeSidebar(){$('sidebar').classList.remove('open');$('sidebarBackdrop').hidden=true;$('menuButton').setAttribute('aria-expanded','false');}
 $('menuButton').onclick=()=>{$('sidebar').classList.add('open');$('sidebarBackdrop').hidden=false;$('menuButton').setAttribute('aria-expanded','true');};$('sidebarBackdrop').onclick=closeSidebar;
 $('logoutButton').onclick=logout;$('themeButton').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-$('year').textContent=new Date().getFullYear();$('todayDate').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
+$('year').textContent=new Date().getFullYear();$('todayDate').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',timeZone:'Africa/Cairo',day:'numeric',month:'long'});
 const hour=new Date().getHours();$('greeting').textContent=hour<12?'صباح الخير، يوم جديد في مكانك':'أهلًا بيك، نورت مكانك';
 for(const [tab,description] of Object.entries(descriptions))$('description-'+tab).textContent=description;
 async function switchTab(tab){if(adminUser?.role==='support')tab='support';if(!Object.hasOwn(labels,tab)||!adminToken)return;currentTab=tab;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!=='page-'+tab);document.querySelectorAll('.nav-item').forEach(el=>{el.classList.toggle('active',el.dataset.tab===tab);el.setAttribute('aria-current',el.dataset.tab===tab?'page':'false');});$('currentPageLabel').textContent=labels[tab];history.replaceState(null,'','#'+tab);closeSidebar();$('detailDialog').close();await refresh();}
 const routes={apartments:'/admin/apartments',bookings:'/admin/bookings',users:'/admin/users',identity:'/admin/users',support:'/support/tickets',banners:'/admin/banners',requests:'/requests/admin',agents:'/admin/agents'};
 async function refresh(){if(loading||!adminToken)return;loading=true;const tab=currentTab;$('refreshButton').classList.add('busy');$('pageError').hidden=true;$('syncState').textContent='جارٍ تحديث البيانات';try{
- if(tab==='dashboard'){const generation=sessionGeneration;const [stats,bookings,activity,ops]=await Promise.all([api('/admin/stats'),api('/admin/bookings'),api('/admin/notifications'),api('/admin/overview').catch(()=>null)]);if(generation!==sessionGeneration)return;renderOps(ops);if(ops)Object.assign(stats,ops);if(alertIds===null)alertIds=new Set(activity.map(a=>a.id));state.stats=stats;state.bookings=bookings;renderDashboard(stats,bookings,activity);}
+ if(tab==='dashboard'){const generation=sessionGeneration;const [stats,activity,ops]=await Promise.all([api('/admin/stats'),api('/admin/notifications'),api('/admin/overview').catch(()=>null)]);if(generation!==sessionGeneration)return;renderOps(ops);if(ops)Object.assign(stats,ops);if(alertIds===null)alertIds=new Set(activity.map(a=>a.id));state.stats=stats;renderDashboard(stats,activity);}
  else if(tab==='agents'){state.users=await api('/admin/users');state.agents=state.users.filter(u=>u.supportAccess);renderList('agents');}
  else if(tab==='settings'){void syncOperations();const security=await api('/admin/security');$('securitySummary').innerHTML=ico('shield')+'<span>لوحة إدارة مكانك · بيانات المستخدمين الفعلية</span>';$('resetRecipient').textContent='تأكيد الحذف عبر '+security.recipient;}
  else if(tab==='banners'){const [list,settings,greeting]=await Promise.all([api(routes.banners),api('/admin/discovery/settings'),api('/admin/greeting').catch(()=>null)]);state.banners=list;renderList('banners');loadDiscoverySettings(settings);loadGreetingSettings(greeting);}
@@ -219,7 +219,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeSidebar
 setInterval(pollAlerts,10000);
 setInterval(()=>{if(autoRefreshEnabled&&adminToken&&!document.hidden&&currentTab==='dashboard'&&!document.querySelector('dialog[open]'))refresh();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&adminToken)refresh();});
-function renderDashboard(s,bookings,activity){reviewCount(s.pendingApartments);
+function renderDashboard(s,activity){reviewCount(s.pendingApartments);
  const cards=[['العقارات',s.totalApartments,`${num(s.availableApartments)} عقار متاح للحجز`,'building'],['المستخدمون',s.totalUsers,`${num(s.ownersCount)} مالك على المنصة`,'users'],['الحجوزات',s.totalBookings,`${num(s.pendingBookings)} طلب بانتظار القرار`,'calendar'],['إجمالي قيمة الحجوزات',money(s.totalVolume),'قيمة الطلبات المسجلة على المنصة','wallet']];
  cards.push(['عقارات معتمدة',s.approvedHomes||0,'بعد مراجعة الإدارة','building'],
  ['ملّاك مؤسسون',s.founders||0,'من أول ١٠٠ مالك معتمد','users']);
@@ -227,8 +227,16 @@ function renderDashboard(s,bookings,activity){reviewCount(s.pendingApartments);
    cards.push(['مصدر التسجيل',count,esc(source),'users']);
  }
  $('statsGrid').innerHTML=cards.map(([title,value,note,icon])=>`<article class="stat-card"><div class="stat-top"><span>${title}</span><div class="stat-icon">${ico(icon)}</div></div><div class="stat-value">${typeof value==='number'?num(value):esc(value)}</div><p>${note}</p></article>`).join('');
- const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-6+i);const next=new Date(d);next.setDate(next.getDate()+1);return {date:d,count:bookings.filter(b=>new Date(b.createdAt)>=d&&new Date(b.createdAt)<next).length};});const max=Math.max(1,...days.map(d=>d.count));
- $('weekTotal').textContent=num(days.reduce((sum,d)=>sum+d.count,0));$('bookingChart').innerHTML=days.map(d=>`<div class="chart-col" aria-label="${esc(d.date.toLocaleDateString('ar-EG',{weekday:'long'}))}: ${d.count} حجز"><span class="chart-number">${num(d.count)}</span><div class="chart-bar" style="height:${Math.max(2,d.count/max*145)}px"></div><span class="chart-label">${d.date.toLocaleDateString('ar-EG',{weekday:'short'})}</span></div>`).join('');
+ const days=(s.bookingReport||[]).filter(row=>row.kind==='day').map(row=>({
+ date:new Date(row.day+'T12:00:00Z'),count:row.requests
+ }));
+ if(!days.length){
+ $('weekTotal').textContent='—';
+ $('bookingChart').textContent='تعذّر تحميل تقرير الأسبوع. اضغط تحديث.';
+ }else{
+ const max=Math.max(1,...days.map(d=>d.count));
+ $('weekTotal').textContent=num(days.reduce((sum,d)=>sum+d.count,0));$('bookingChart').innerHTML=days.map(d=>`<div class="chart-col" aria-label="${esc(d.date.toLocaleDateString('ar-EG',{weekday:'long',timeZone:'Africa/Cairo'}))}: ${d.count} حجز"><span class="chart-number">${num(d.count)}</span><div class="chart-bar" style="height:${Math.max(2,d.count/max*145)}px"></div><span class="chart-label">${d.date.toLocaleDateString('ar-EG',{weekday:'short',timeZone:'Africa/Cairo'})}</span></div>`).join('');
+ }
  $('identityCount').textContent=num(s.kycPendingCount);$('identityCount').hidden=!s.kycPendingCount;
  $('attentionList').innerHTML=[['عقارات بانتظار النشر',s.pendingApartments,'apartments','building'],['ملاك بانتظار الاعتماد',s.pendingOwnersCount,'users','users'],['مستندات قيد المراجعة',s.kycPendingCount,'identity','shield'],['تذاكر دعم مفتوحة',s.openTickets,'support','message']].map(([text,count,tab,icon])=>`<button class="attention-row" data-tab="${tab}">${ico(icon)}<span>${text}</span><strong>${num(count)}</strong>${ico('arrow')}</button>`).join('');
  renderActivity(activity);
@@ -341,7 +349,7 @@ $('bannerForm').elements.photo.onchange=event=>{if(previewUrl)URL.revokeObjectUR
 $('bannerDialog').addEventListener('close',()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;$('bannerForm').reset();});
 $('bannerForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('bannerError').textContent='';try{let imageUrl=form.elements.imageUrl.value;const file=form.elements.photo.files[0];if(file)imageUrl=await uploadAdminImage(file);if(!imageUrl)throw new Error('اختر صورة للشريحة');if(!safeImage(imageUrl))throw new Error('صورة غير صالحة');const data={imageUrl,sortOrder:Number(form.elements.sortOrder.value),rentType:form.elements.rentType.value,enabled:form.elements.enabled.checked};for(const key of ['titleAr','titleEn','subtitleAr','subtitleEn'])data[key]=form.elements[key].value.trim();const id=form.elements.id.value;await api('/admin/banners'+(id?'/'+encodeURIComponent(id):''),{method:id?'PUT':'POST',data});$('bannerDialog').close();toast('تم حفظ الشريحة');await refresh();}catch(error){$('bannerError').textContent=friendly(error);}finally{button.disabled=false;}};
 $('agentForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('agentError').textContent='';try{await api('/admin/agents',{method:'POST',data:{name:form.elements.name.value.trim(),email:form.elements.email.value.trim(),password:form.elements.password.value,shift:form.elements.shift.value,role:'support'}});form.elements.password.value='';$('agentDialog').close();toast('تم إنشاء حساب الدعم');await refresh();}catch(error){$('agentError').textContent=friendly(error);}finally{button.disabled=false;}};$('agentDialog').addEventListener('close',()=>$('agentForm').reset());
-function exportData(tab,list=selectedData(tab)){if(!list.length){toast('لا توجد بيانات للتصدير');return;}const keys={interest60:['city','n'],regions:['region','total','cancelled','completed'],apartments:['id','title','city','housingCategory','listingType','studentGender','university','currentResidents','studentCapacity','roomCapacity','availableBeds','semesterPrice','academicYearPrice','semesterMonths','academicYearMonths','monthlyPrice','reviewStatus','reviewReason','isVerified','isFeatured','isAvailable'],bookings:['id','apartmentTitle','tenantName','totalAmount','status','startDate','endDate'],users:['name','email','phone','role','status','kycStatus'],identity:['name','email','documentType','kycStatus'],support:['id','subject','userName','status','assignedAgentName'],banners:['titleAr','titleEn','rentType','sortOrder','enabled'],requests:['id','userId','kind','createdAt'],agents:['name','email','status']}[tab];const cell=value=>{let text=String(value??'');if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[keys.map(cell).join(','),...list.map(item=>keys.map(key=>cell(item[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='makanak-'+tab+'-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تنزيل البيانات');}
+function exportData(tab,list=selectedData(tab)){if(!list.length){toast('لا توجد بيانات للتصدير');return;}const keys={periods60:['الفترة','البداية','الطلبات','المعلّقة','المكتملة','الملغاة'],interest60:['city','n'],regions:['region','total','cancelled','completed'],apartments:['id','title','city','housingCategory','listingType','studentGender','university','currentResidents','studentCapacity','roomCapacity','availableBeds','semesterPrice','academicYearPrice','semesterMonths','academicYearMonths','monthlyPrice','reviewStatus','reviewReason','isVerified','isFeatured','isAvailable'],bookings:['id','apartmentTitle','tenantName','totalAmount','status','startDate','endDate'],users:['name','email','phone','role','status','kycStatus'],identity:['name','email','documentType','kycStatus'],support:['id','subject','userName','status','assignedAgentName'],banners:['titleAr','titleEn','rentType','sortOrder','enabled'],requests:['id','userId','kind','createdAt'],agents:['name','email','status']}[tab];const cell=value=>{let text=String(value??'');if(/^[\s\u0000-\u001f]*[=+@\-]/.test(text)||/^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[keys.map(cell).join(','),...list.map(item=>keys.map(key=>cell(item[key])).join(','))].join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='makanak-'+tab+'-'+new Date().toISOString().slice(0,10)+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('تم تنزيل البيانات');}
 async function openCompany(offset=0){
  const x=await api('/admin/site?offset='+offset);
  if(offset>0&&!x.contacts.length)return openCompany(0);
@@ -411,6 +419,22 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  if(!await ask('إرسال القرار وإغلاق الشكوى؟',details))return;
  await api('/admin/disputes',{method:'POST',data:{id,details}});
  $('detailDialog').close();toast('تم إبلاغ مقدّم الشكوى. حالة الحجز لم تتغير.');break;
+ }
+ case 'reports60':{
+ const rows=state.stats?.bookingReport;
+ if(!rows?.length){toast('حدّث لوحة المتابعة أولًا',true);return;}
+ const months=rows.filter(r=>r.kind==='month').reverse();
+ showDetail('حجوزات آخر ٦ شهور',`<div class="staff-compose company60">
+ <p>الطلبات حسب تاريخ إنشائها بتوقيت القاهرة وحالتها الحالية. يشمل الإجمالي المقبول والنشط والمرفوض أيضًا.</p>
+ ${months.map(r=>`<article><div><b>${esc(r.day.slice(0,7))}</b><br><small>${num(r.pending)} معلّقة · ${num(r.completed)} مكتملة · ${num(r.cancelled)} ملغاة</small></div><strong>${num(r.requests)} طلب</strong></article>`).join('')}
+ ${btn('تنزيل التقرير اليومي والشهري (CSV)','periods60')}</div>`,'حسب تاريخ إنشاء الطلب');
+ break;
+ }
+ case 'periods60':{
+ const rows=state.stats?.bookingReport;
+ if(!rows?.length){toast('تعذّر تحميل التقرير',true);return;}
+ exportData('periods60',rows.map(r=>({'الفترة':r.kind==='day'?'يوم':'شهر','البداية':r.day,'الطلبات':r.requests,'المعلّقة':r.pending,'المكتملة':r.completed,'الملغاة':r.cancelled})));
+ break;
  }
  case 'company60':await openCompany(Number(id)||0);break;
  case 'summary60':exportData('interest60',(await api('/admin/site')).regions);break;
