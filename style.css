@@ -1,9 +1,11 @@
 @font-face {
   font-family: Taj;
+  font-display: swap;
   src: url(Tajawal-Regular.ttf);
 }
 @font-face {
   font-family: Taj;
+  font-display: swap;
   src: url(Tajawal-Bold.ttf);
   font-weight: 700;
 }

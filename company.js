@@ -25,7 +25,16 @@
   if(!event.target.closest('#extra'))extra.open=false;
   if(!event.target.closest('.top'))openMenu(false);
  });
- document.addEventListener('keydown',event=>{if(event.key==='Escape')openMenu(false);});
+ document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return;
+  if(extra.open){extra.open=false;extra.querySelector('summary').focus();}
+  else if(menu.classList.contains('open')){openMenu(false);toggle.focus();}
+ });
+ document.addEventListener('focusin',event=>{
+  if(!event.target.closest('#extra'))extra.open=false;
+  if(!event.target.closest('.top'))openMenu(false);
+ });
+ if(el('start'))el('start').addEventListener('click',()=>openMenu(false));
  menu.querySelectorAll('a').forEach(a=>{if(a.pathname===location.pathname)a.setAttribute('aria-current','page');});
  if(el('login'))el('login').addEventListener('click',()=>openMenu(false));
  if(el('register')){
@@ -80,14 +89,25 @@
  }
  if(page==='discover'){
  const list=el('listing60'), more=el('more60'), choices=el('choices');
- let listings=[], filter=query.get('type')==='students'?'students':'all',limit=6;
+ let listings=[], filter=['students','general'].includes(query.get('type'))?query.get('type'):'all',limit=6;
+ const normalize=value=>value.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').trim();
+ function updateFilters(){
+  const target=new URL(location.href);
+  if(search.value.trim())target.searchParams.set('q',search.value.trim());else target.searchParams.delete('q');
+  if(filter==='all')target.searchParams.delete('type');else target.searchParams.set('type',filter);
+  history.replaceState(null,'',target);
+  limit=6;draw();
+ }
  const search=el('search');
- search.oninput=()=>{limit=6;draw();};
+ search.value=(query.get('q')||'').slice(0,70);
+ search.disabled=true;
+ search.oninput=updateFilters;
  function draw(){
   for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.type===filter));
-   const word=search.value.trim().toLowerCase();
-   const matches=listings.filter(item=>[item.city,item.title,item.university].join(' ').toLowerCase().includes(word)).filter(item=>filter==='all'||(item.housingCategory==='students'?'students':'general')===filter);
+   const word=normalize(search.value);
+   const matches=listings.filter(item=>normalize([item.city,item.title,item.university].join(' ')).includes(word)).filter(item=>filter==='all'||(item.housingCategory==='students'?'students':'general')===filter);
   list.replaceChildren();
+  el('matches').textContent=matches.length?'نتائج البحث ('+matches.length.toLocaleString('ar-EG')+')':'';
   for(const home of matches.slice(0,limit)){
    const card=document.createElement('a');
    card.href='/stay/?id='+encodeURIComponent(home.id);
@@ -105,7 +125,11 @@
   }
   if(!matches.length){
    const empty=document.createElement('a');empty.className='empty';empty.href='/waitlist/?type='+filter;
-   empty.textContent='مفيش عروض متاحة في القسم ده حاليًا. سجّل اهتمامك بالإطلاق ←';
+   const label=document.createElement('strong'),hint=document.createElement('p'),cta=document.createElement('b');
+   label.textContent=word?'مفيش نتائج مطابقة حاليًا':'مفيش إعلانات متاحة هنا حاليًا';
+   hint.textContent=word?'جرّب اسم منطقة تانية أو سجّل اهتمامك هنا.':'سيب بريدك ومدينتك عشان نبلّغك وقت إطلاق التطبيق.';
+   cta.textContent='سجّل اهتمامك';
+   empty.append(label,hint,cta);
 
    list.append(empty);
   }
@@ -114,8 +138,7 @@
  choices.onclick=event=>{
   if(!event.target.dataset.type)return;
   filter=event.target.dataset.type;
-  for(const button of choices.children)button.setAttribute('aria-pressed',String(button===event.target));
-  limit=6;draw();
+  updateFilters();
  };
  more.onclick=()=>{limit+=6;draw();};
  async function load(){
@@ -124,7 +147,7 @@
   try{
    const data=await read('apartments');
    listings=data.filter(x=>x.isAvailable&&x.reviewStatus==='approved');
-   choices.hidden=false;draw();
+   search.disabled=false;choices.hidden=false;draw();
   }catch{
    list.innerHTML='<button class="outline">تعذّر تحميل السكن · حاول تاني</button>';
    list.firstChild.onclick=load;
