@@ -33,10 +33,11 @@ async function api(path, body, method = body ? "POST" : "GET") {
   return data;
 }
 function show(title, html) {
-  content.innerHTML = `<h2>${title}</h2>` + html;
+  $("sheetTitle").textContent = title;
+  content.innerHTML = html;
   $("error").textContent = "";
   if (!sheet.open) sheet.showModal();
-  sheet.scrollTop = 0;
+  content.scrollTop = 0;
 }
 async function run(fn) {
   if (busy) return;
@@ -60,6 +61,19 @@ async function run(fn) {
     busy = false;
     buttons.forEach((b) => b.disabled = false);
   }
+}
+// Keep the controls within the visible part of the screen when a mobile keyboard opens.
+if (window.visualViewport) {
+  const viewport = window.visualViewport;
+  function fitDialogs() {
+    if (viewport.scale !== 1) return;
+    const root = document.documentElement.style;
+    root.setProperty("--visible-height", viewport.height + "px");
+    root.setProperty("--visible-middle", (viewport.offsetTop + viewport.height / 2) + "px");
+  }
+  viewport.addEventListener("resize", fitDialogs);
+  viewport.addEventListener("scroll", fitDialogs);
+  fitDialogs();
 }
 sheet.oncancel = (e) => {
   if (busy) e.preventDefault();
@@ -375,16 +389,27 @@ function editor(h) {
       )
     }
  <button type="button" class="link" id="locate">استخدم موقعي</button></details>
- <label>صور العقار (من ١ إلى ٦)<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple ${
+ <label class="fileField">صور العقار (من ١ إلى ٦)<span><b>اختار الصور</b><small aria-live="polite">لم تُحدّد صور</small><input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple ${
       h.id ? "" : "required"
-    }></label>
+    }></span></label>
  <small>${
       h.id ? "اختيار صور جديدة هيستبدل كل الصور القديمة. " : ""
     }صور السكن فقط. ممنوع المستندات وبيانات التواصل.</small>
- <label>فيديو جولة اختياري (MP4 حتى ١٠ ميجا، ٥ دقائق)<input type="file" name="tour" accept="video/mp4"></label>
+ <label class="fileField">فيديو جولة اختياري (MP4 حتى ١٠ ميجا، ٥ دقائق)<span><b>اختار الفيديو</b><small aria-live="polite">لم تُحدّد فيديو</small><input type="file" name="tour" accept="video/mp4"></span></label>
  <button id="submitHome">إرسال للمراجعة</button></form>`,
   );
   const f = content.querySelector("form"), kind = $("kind");
+  for (const input of f.querySelectorAll('input[type="file"]')) {
+    const status = input.previousElementSibling;
+    const empty = status.textContent;
+    status.dir = "auto";
+    input.addEventListener("change", () => {
+      const files = input.files;
+      status.textContent = !files.length ? empty : files.length === 1
+        ? files[0].name
+        : "عدد الصور المختارة " + files.length.toLocaleString("ar-EG");
+    });
+  }
   kind.value = h.listingType === "bed" ? "bed" : h.housingCategory || "general";
   const toggle = (el, off) => {
     el.hidden = off;

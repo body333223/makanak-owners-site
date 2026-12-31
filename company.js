@@ -18,12 +18,27 @@
  }
  const menu=el('menu'),toggle=el('toggle'),extra=el('extra');
  function openMenu(open){
-  menu.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));if(!open)extra.open=false;
+  menu.classList.toggle('open',open);
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.setAttribute('aria-label',open?'إغلاق القائمة':'القائمة');
+  if(open)menu.scrollTop=0;
+  else extra.open=false;
  }
  toggle.onclick=()=>openMenu(!menu.classList.contains('open'));
+ window.addEventListener('pageshow',()=>openMenu(false));
+ const compact=matchMedia('(max-width:1150px)');
+ compact.addEventListener('change',()=>openMenu(false));
+ extra.addEventListener('toggle',()=>{
+  if(!compact.matches || !menu.classList.contains('open'))return;
+  menu.scrollTop=0;
+ });
  document.addEventListener('click',event=>{
   if(!event.target.closest('#extra'))extra.open=false;
-  if(!event.target.closest('.top'))openMenu(false);
+  if(!event.target.closest('.top')||event.target.closest('#menu a'))openMenu(false);
+ });
+ document.addEventListener('pointerup',event=>{
+  if(event.isPrimary && !event.target.closest('input,textarea,select,label,button,a,summary') &&
+     document.activeElement?.matches('input,textarea'))document.activeElement.blur();
  });
  document.addEventListener('keydown',event=>{
   if(event.key!=='Escape')return;
@@ -35,7 +50,7 @@
   if(!event.target.closest('.top'))openMenu(false);
  });
  if(el('start'))el('start').addEventListener('click',()=>openMenu(false));
- menu.querySelectorAll('a').forEach(a=>{if(a.pathname===location.pathname)a.setAttribute('aria-current','page');});
+ menu.querySelectorAll('a:not(.plain)').forEach(a=>{if(a.pathname===location.pathname)a.setAttribute('aria-current','page');});
  if(el('login'))el('login').addEventListener('click',()=>openMenu(false));
  if(el('register')){
   el('register').onclick=()=>el('start').click();
@@ -102,6 +117,9 @@
  search.value=(query.get('q')||'').slice(0,70);
  search.disabled=true;
  search.oninput=updateFilters;
+ search.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.isComposing)search.blur();
+ });
  function draw(){
   for(const button of choices.children)button.setAttribute('aria-pressed',String(button.dataset.type===filter));
    const word=normalize(search.value);

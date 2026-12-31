@@ -15,8 +15,8 @@ const btn=(text,action,id='',style='subtle',extra='')=>`<button class="button sm
 const empty=(title='لا توجد نتائج',subtitle='جرّب تغيير البحث أو الفلتر.')=>`<div class="empty-state">${ico('empty')}<h3>${title}</h3><p>${subtitle}</p></div>`;
 const person=(name,email='',photo='')=>`<div class="cell-person">${safeImage(photo)?`<img class="avatar" src="${safeImage(photo)}" alt="">`:`<span class="avatar">${esc((name||'م').trim().slice(0,1))}</span>`}<div><strong>${esc(name||'—')}</strong><small dir="auto">${esc(email)}</small></div></div>`;
 const detail=(label,value)=>`<div class="detail-item"><small>${label}</small><strong>${esc(value??'—')}</strong></div>`;
-const labels={dashboard:'نظرة عامة',apartments:'العقارات',bookings:'الحجوزات',users:'المستخدمون',identity:'مراجعة الهوية',support:'الدعم والمحادثات',banners:'واجهة الرئيسية',requests:'طلبات الخدمات',agents:'فريق الدعم',settings:'الإعدادات'};
-const descriptions={apartments:'تابع العقارات وراجع توثيقها وتمييزها.',bookings:'كل تفاصيل الحجوزات وحالتها في مكان واحد.',users:'تابع حسابات المستخدمين وطلبات اعتماد الملاك.',identity:'مراجعة مستندات الهوية واتخاذ قرار واضح.',support:'تابع التذاكر، رد على الاستفسارات، وساعد المستخدمين.',banners:'تحكم في صور الغلاف وشرائح الصفحة الرئيسية.',requests:'متابعة طلبات الخدمات والتمويل وحذف الحسابات.',agents:'الحسابات اللي لها صلاحية قراءة تذاكر الدعم والرد عليها.'};
+const labels={dashboard:'نظرة عامة',apartments:'العقارات',bookings:'الحجوزات',users:'المستخدمون',identity:'مراجعة الهوية',support:'الدعم والمحادثات',banners:'واجهة التطبيق',requests:'الطلبات والبلاغات',tools:'الموقع والتقارير',agents:'فريق الدعم',settings:'الإعدادات'};
+const descriptions={apartments:'تابع العقارات وراجع توثيقها وتمييزها.',bookings:'كل تفاصيل الحجوزات وحالتها في مكان واحد.',users:'تابع حسابات المستخدمين وطلبات اعتماد الملاك.',identity:'مراجعة مستندات الهوية واتخاذ قرار واضح.',support:'تابع التذاكر، رد على الاستفسارات، وساعد المستخدمين.',banners:'تحكم في صور الغلاف وشرائح الصفحة الرئيسية.',requests:'راجع البلاغات والطلبات الواردة وتابع حالتها.',agents:'الحسابات اللي لها صلاحية قراءة تذاكر الدعم والرد عليها.'};
 const roles={tenant:'مستأجر',owner:'مالك',admin:'مدير',support:'دعم'};
 const kycLabels={notSubmitted:'لم تُرسل مستندات',pending:'قيد المراجعة',verified:'معتمدة يدويًا',rejected:'مرفوضة'};
 const ticketLabels={open:'مفتوحة',in_progress:'قيد المعالجة',resolved:'تم الحل',closed:'مغلقة'};
@@ -57,11 +57,19 @@ function renderActivity(activity){
 }
 function renderOps(s){
  const el=$('opsOverview');
+ $('opsStatusLine').replaceChildren();
  if(!s){el.textContent='تعذّر تحديث مؤشرات التشغيل. جرّب التحديث مرة تانية.';return;}
  const mb=n=>Number.isFinite(n)?(n/1048576).toLocaleString('ar-EG',{maximumFractionDigits:1})+' م.ب':'—';
- const rows=[['استلام اليوم',s.arrivals],['مغادرة اليوم',s.departures],['بانتظار تأكيد المستأجر',s.waiting],['تجاوزت موعد المغادرة',s.overdue],['بلاغات مفتوحة',s.reports,'requests']];
- el.innerHTML='<div class="ops-grid">'+rows.map(([label,n,tab])=>`<button data-tab="${tab||'bookings'}"><span>${label}</span><b>${num(n)}</b></button>`).join('')+'</div>'+
- `<div class="ops-status"><span>تقييمات السكن · ${num(s.reviews)}</span><span>الملفات · ${mb(s.storageBytes)}</span><span>قاعدة البيانات · ${mb(s.databaseBytes)}</span><span>إشعارات الجهاز · ${s.push?'مهيّأة':'غير مفعّلة'}</span></div>`;
+ const rows=[
+  ['استلام اليوم',s.arrivals,'arrivals','calendar'],
+  ['مغادرة اليوم',s.departures,'departures','calendar'],
+  ['تخطّت موعد المغادرة',s.overdue,'overdue','clock']
+ ];
+ el.innerHTML='<div class="ops-grid">'+rows.map(([label,n,filter,icon])=>
+  `<button data-tab="bookings" data-filter="${filter}">${ico(icon)}<span>${label}</span><b>${num(n)}</b></button>`
+ ).join('')+'</div>'+
+ `<div class="waiting-line">${ico('users')}<span>بانتظار تأكيد المستأجر</span><strong>${num(s.waiting)}</strong></div>`;
+ $('opsStatusLine').innerHTML=`<span>تقييمات السكن · ${num(s.reviews)}</span><span>الملفات · ${mb(s.storageBytes)}</span><span>قاعدة البيانات · ${mb(s.databaseBytes)}</span><span>إشعارات الجهاز · ${s.push?'مهيّأة':'غير مفعّلة'}</span>`;
 }
 async function pollAlerts(){
  if(adminUser?.role!=='admin'||alertLoading||!adminToken||document.hidden)return;
@@ -173,7 +181,7 @@ $('releaseReset').onclick=()=>{
  for(const key of releaseKeys)$('release-'+key).checked=false;
  markReleaseDirty();
 };
-function resetSession(){resetReleaseOptions();clearDetail();$('resetRecipient').textContent='';selectedTicketId=null;ticketLoadVersion++;ticketDrafts.clear();resetChallenge=null;alertIds=null;reviewCount(0);adminToken=null;adminUser=null;sessionGeneration++;resetDiscoveryEditor();$('connectionStatus').textContent='لم يُفحص بعد';$('connectionStatus').className='badge neutral';state={apartments:[],bookings:[],users:[],support:[],banners:[],requests:[],agents:[],stats:null};document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelectorAll('.list-content').forEach(el=>el.replaceChildren());for(const id of ['opsOverview','statsGrid','activityList','attentionList','portfolioOverview','bookingChart'])$(id).replaceChildren();$('appShell').hidden=true;$('loginScreen').hidden=false;$('loginForm').reset();$('loginPassword').type='password';$('loginError').textContent='';$('loginForm').elements.email.focus();}
+function resetSession(){closeSidebar();$('identityCount').hidden=true;resetReleaseOptions();clearDetail();$('resetRecipient').textContent='';selectedTicketId=null;ticketLoadVersion++;ticketDrafts.clear();resetChallenge=null;alertIds=null;reviewCount(0);adminToken=null;adminUser=null;sessionGeneration++;resetDiscoveryEditor();$('connectionStatus').textContent='لم يُفحص بعد';$('connectionStatus').className='badge neutral';state={apartments:[],bookings:[],users:[],support:[],banners:[],requests:[],agents:[],stats:null};document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelectorAll('.list-content').forEach(el=>el.replaceChildren());for(const id of ['opsOverview','opsStatusLine','ownerSources','financialNote','weekTotal','statsGrid','activityList','attentionList','portfolioOverview','bookingChart'])$(id).replaceChildren();$('appShell').hidden=true;$('loginScreen').hidden=false;$('loginForm').reset();$('loginPassword').type='password';$('loginError').textContent='';$('loginForm').elements.email.focus();}
 async function logout(){
  const token=adminToken;
  resetSession();
@@ -187,16 +195,39 @@ async function logout(){
 }
 $('togglePassword').onclick=()=>{const input=$('loginPassword');input.type=input.type==='password'?'text':'password';$('togglePassword').setAttribute('aria-label',input.type==='password'?'إظهار كلمة المرور':'إخفاء كلمة المرور');};
 $('loginForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('loginError').textContent='';try{const data=await api('/auth/login',{method:'POST',auth:false,data:{email:form.email.value.trim(),password:form.password.value}});await openAdminSession(data);}catch(error){$('loginError').textContent=friendly(error);}finally{button.disabled=false;}};
-function closeSidebar(){$('sidebar').classList.remove('open');$('sidebarBackdrop').hidden=true;$('menuButton').setAttribute('aria-expanded','false');}
-$('menuButton').onclick=()=>{$('sidebar').classList.add('open');$('sidebarBackdrop').hidden=false;$('menuButton').setAttribute('aria-expanded','true');};$('sidebarBackdrop').onclick=closeSidebar;
+const narrowNav=matchMedia('(max-width: 960px)');
+function closeSidebar(){
+ const wasOpen=$('sidebar').classList.contains('open');
+ $('workspace').inert=false;
+ $('sidebar').classList.remove('open');
+ $('sidebarBackdrop').hidden=true;
+ $('menuButton').setAttribute('aria-expanded','false');
+ if(wasOpen&&narrowNav.matches)$('menuButton').focus({preventScroll:true});
+ $('sidebar').inert=narrowNav.matches;
+}
+narrowNav.addEventListener('change',closeSidebar);
+closeSidebar();
+$('menuButton').onclick=()=>{
+ $('sidebar').inert=false;
+ $('sidebar').classList.add('open');
+ $('sidebarBackdrop').hidden=false;
+ $('menuButton').setAttribute('aria-expanded','true');
+ $('closeNav').focus({preventScroll:true});
+ $('workspace').inert=true;
+};
+$('sidebarBackdrop').onclick=$('closeNav').onclick=closeSidebar;
 $('logoutButton').onclick=logout;$('themeButton').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-$('year').textContent=new Date().getFullYear();$('todayDate').textContent=new Date().toLocaleDateString('ar-EG',{weekday:'long',timeZone:'Africa/Cairo',day:'numeric',month:'long'});
-const hour=new Date().getHours();$('greeting').textContent=hour<12?'صباح الخير، يوم جديد في مكانك':'أهلًا بيك، نورت مكانك';
+$('year').textContent=new Date().getFullYear();
+const cairoDay=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',weekday:'long',day:'numeric',month:'long'});
+const cairoDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
 for(const [tab,description] of Object.entries(descriptions))$('description-'+tab).textContent=description;
-async function switchTab(tab){if(adminUser?.role==='support')tab='support';if(!Object.hasOwn(labels,tab)||!adminToken)return;currentTab=tab;document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!=='page-'+tab);document.querySelectorAll('.nav-item').forEach(el=>{el.classList.toggle('active',el.dataset.tab===tab);el.setAttribute('aria-current',el.dataset.tab===tab?'page':'false');});$('currentPageLabel').textContent=labels[tab];history.replaceState(null,'','#'+tab);closeSidebar();$('detailDialog').close();await refresh();}
+async function switchTab(tab){if(adminUser?.role==='support')tab='support';if(!Object.hasOwn(labels,tab)||!adminToken)return;currentTab=tab;$('refreshButton').hidden=tab==='tools';document.querySelectorAll('.page').forEach(el=>el.hidden=el.id!=='page-'+tab);document.querySelectorAll('.nav-item').forEach(el=>{el.classList.toggle('active',el.dataset.tab===tab);el.setAttribute('aria-current',el.dataset.tab===tab?'page':'false');});$('currentPageLabel').textContent=labels[tab];history.replaceState(null,'','#'+tab);closeSidebar();$('detailDialog').close();
+ window.scrollTo(0,0);
+ await refresh();}
 const routes={apartments:'/admin/apartments',bookings:'/admin/bookings',users:'/admin/users',identity:'/admin/users',support:'/support/tickets',banners:'/admin/banners',requests:'/requests/admin',agents:'/admin/agents'};
 async function refresh(){if(loading||!adminToken)return;loading=true;const tab=currentTab;$('refreshButton').classList.add('busy');$('pageError').hidden=true;$('syncState').textContent='جارٍ تحديث البيانات';try{
  if(tab==='dashboard'){const generation=sessionGeneration;const [stats,activity,ops]=await Promise.all([api('/admin/stats'),api('/admin/notifications'),api('/admin/overview').catch(()=>null)]);if(generation!==sessionGeneration)return;renderOps(ops);if(ops)Object.assign(stats,ops);if(alertIds===null)alertIds=new Set(activity.map(a=>a.id));state.stats=stats;renderDashboard(stats,activity);}
+ else if(tab==='tools'){ $('syncState').textContent=''; return; }
  else if(tab==='agents'){state.users=await api('/admin/users');state.agents=state.users.filter(u=>u.supportAccess);renderList('agents');}
  else if(tab==='settings'){void syncOperations();const security=await api('/admin/security');$('securitySummary').innerHTML=ico('shield')+'<span>لوحة إدارة مكانك · بيانات المستخدمين الفعلية</span>';$('resetRecipient').textContent='تأكيد الحذف عبر '+security.recipient;}
  else if(tab==='banners'){const [list,settings,greeting]=await Promise.all([api(routes.banners),api('/admin/discovery/settings'),api('/admin/greeting').catch(()=>null)]);state.banners=list;renderList('banners');loadDiscoverySettings(settings);loadGreetingSettings(greeting);}
@@ -220,13 +251,23 @@ setInterval(pollAlerts,10000);
 setInterval(()=>{if(autoRefreshEnabled&&adminToken&&!document.hidden&&currentTab==='dashboard'&&!document.querySelector('dialog[open]'))refresh();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&adminToken)refresh();});
 function renderDashboard(s,activity){reviewCount(s.pendingApartments);
- const cards=[['العقارات',s.totalApartments,`${num(s.availableApartments)} عقار متاح للحجز`,'building'],['المستخدمون',s.totalUsers,`${num(s.ownersCount)} مالك على المنصة`,'users'],['الحجوزات',s.totalBookings,`${num(s.pendingBookings)} طلب بانتظار القرار`,'calendar'],['إجمالي قيمة الحجوزات',money(s.totalVolume),'قيمة الطلبات المسجلة على المنصة','wallet']];
- cards.push(['عقارات معتمدة',s.approvedHomes||0,'بعد مراجعة الإدارة','building'],
- ['ملّاك مؤسسون',s.founders||0,'من أول ١٠٠ مالك معتمد','users']);
- for(const [source,count] of Object.entries(s.sources||{})){
-   cards.push(['مصدر التسجيل',count,esc(source),'users']);
- }
- $('statsGrid').innerHTML=cards.map(([title,value,note,icon])=>`<article class="stat-card"><div class="stat-top"><span>${title}</span><div class="stat-icon">${ico(icon)}</div></div><div class="stat-value">${typeof value==='number'?num(value):esc(value)}</div><p>${note}</p></article>`).join('');
+ $('todayDate').textContent=cairoDay.format(new Date());
+ const firstName=adminUser?.name?.trim().split(/\s+/)[0];
+ $('greeting').textContent=firstName?'أهلًا، '+firstName:'أهلًا بيك في مكانك';
+ const cards=[
+  ['العقارات',num(s.totalApartments),num(s.availableApartments)+' متاح للحجز','building','apartments'],
+  ['المستخدمون',num(s.totalUsers),num(s.ownersCount)+' مالك مسجّل','users','users'],
+  ['الحجوزات',num(s.totalBookings),num(s.pendingBookings)+' قيد الانتظار','calendar','bookings'],
+  ['قيمة الحجوزات',money(s.totalVolume),'إجمالي الطلبات المسجلة','wallet','bookings']
+ ];
+ $('statsGrid').innerHTML=cards.map(([title,value,note,icon,tab])=>
+  `<button class="stat-card" data-tab="${tab}" data-filter="all"><span class="stat-top"><span>${title}</span><span class="stat-icon">${ico(icon)}</span></span><strong class="stat-value">${esc(value)}</strong><small>${note}</small></button>`
+ ).join('');
+ const sources=Object.entries(s.sources||{}).sort((a,b)=>b[1]-a[1]);
+ $('ownerSources').innerHTML=`<button class="founder-link" data-tab="users" data-filter="founders">${ico('shield')}<span>الملّاك المؤسسون</span><strong>${num(s.founders)} / ١٠٠</strong>${ico('arrow')}</button>`+
+  (sources.length?'<h4>مصادر التسجيل</h4><div class="source-list">'+sources.map(([src,n])=>
+   `<div><bdi>${esc(src==='app'?'التطبيق':src==='direct'?'تسجيل مباشر':src)}</bdi><strong>${num(n)}</strong></div>`
+  ).join('')+'</div>':'<p>لا توجد مصادر تسجيل حتى الآن.</p>');
  const days=(s.bookingReport||[]).filter(row=>row.kind==='day').map(row=>({
  date:new Date(row.day+'T12:00:00Z'),count:row.requests
  }));
@@ -238,12 +279,22 @@ function renderDashboard(s,activity){reviewCount(s.pendingApartments);
  $('weekTotal').textContent=num(days.reduce((sum,d)=>sum+d.count,0));$('bookingChart').innerHTML=days.map(d=>`<div class="chart-col" aria-label="${esc(d.date.toLocaleDateString('ar-EG',{weekday:'long',timeZone:'Africa/Cairo'}))}: ${d.count} حجز"><span class="chart-number">${num(d.count)}</span><div class="chart-bar" style="height:${Math.max(2,d.count/max*145)}px"></div><span class="chart-label">${d.date.toLocaleDateString('ar-EG',{weekday:'short',timeZone:'Africa/Cairo'})}</span></div>`).join('');
  }
  $('identityCount').textContent=num(s.kycPendingCount);$('identityCount').hidden=!s.kycPendingCount;
- $('attentionList').innerHTML=[['عقارات بانتظار النشر',s.pendingApartments,'apartments','building'],['ملاك بانتظار الاعتماد',s.pendingOwnersCount,'users','users'],['مستندات قيد المراجعة',s.kycPendingCount,'identity','shield'],['تذاكر دعم مفتوحة',s.openTickets,'support','message']].map(([text,count,tab,icon])=>`<button class="attention-row" data-tab="${tab}">${ico(icon)}<span>${text}</span><strong>${num(count)}</strong>${ico('arrow')}</button>`).join('');
+ const queue=[
+  ['عقارات بانتظار النشر',s.pendingApartments,'apartments','building','pending'],
+  ['ملّاك بانتظار الاعتماد',s.pendingOwnersCount,'users','users','pending_owner'],
+  ['مستندات الهوية',s.kycPendingCount,'identity','shield','pending'],
+  ['تذاكر الدعم',s.openTickets,'support','message','unclosed']
+ ];
+ if(Number.isFinite(s.reports))queue.push(['بلاغات مفتوحة',s.reports,'requests','briefcase','open_reports']);
+ $('attentionList').innerHTML=queue.map(([text,count,tab,icon,filter])=>
+  `<button class="attention-row" data-tab="${tab}" data-filter="${filter}">${ico(icon)}<span>${text}</span><strong class="${count?'pending-count':''}">${num(count)}</strong>${ico('arrow')}</button>`
+ ).join('');
  renderActivity(activity);
- $('portfolioOverview').innerHTML=[['متاحة للحجز',s.availableApartments],['عقارات موثقة',s.verifiedApartments],['عقارات مميزة',s.featuredApartments]].map(([title,count])=>`<div class="portfolio-metric"><div class="portfolio-line"><span>${title}</span><strong>${num(count)} / ${num(s.totalApartments)}</strong></div><div class="progress"><span style="width:${s.totalApartments?Math.min(100,count/s.totalApartments*100):0}%"></span></div></div>`).join('')+`<p class="portfolio-caption">${num(s.confirmedBookings)} حجز مقبول أو نشط أو منتهي.</p>`;
+ $('portfolioOverview').innerHTML=[['معتمدة للنشر',s.approvedHomes],['متاحة للحجز',s.availableApartments],['عقارات موثقة',s.verifiedApartments],['عقارات مميزة',s.featuredApartments]].map(([title,count])=>`<div class="portfolio-metric"><div class="portfolio-line"><span>${title}</span><strong>${num(count)} / ${num(s.totalApartments)}</strong></div><div class="progress"><span style="width:${s.totalApartments?Math.min(100,count/s.totalApartments*100):0}%"></span></div></div>`).join('')+(Number.isFinite(s.confirmedBookings)?`<p class="portfolio-caption">${num(s.confirmedBookings)} حجز مقبول أو نشط أو منتهي.</p>`:'');
  $('financialNote').textContent=`قيمة العمولات المسجلة: ${money(s.totalCommission)}. القيم المعروضة ليست تقريرًا للتحصيلات الفعلية.`;
 }
-function selectedData(tab){const data=state[tab==='identity'?'users':tab]||[];const search=(document.querySelector(`.list-search[data-list="${tab}"]`)?.value||'').trim().toLowerCase();const filter=document.querySelector(`.list-filter[data-list="${tab}"]`)?.value||'all';return data.filter(item=>{
+function selectedData(tab){const data=state[tab==='identity'?'users':tab]||[];const search=(document.querySelector(`.list-search[data-list="${tab}"]`)?.value||'').trim().toLowerCase();const filter=document.querySelector(`.list-filter[data-list="${tab}"]`)?.value||'all';const today=tab==='bookings'?cairoDate.format(new Date()):'';
+ return data.filter(item=>{
  const fields=[item.id,item.uid,item.title,item.titleAr,item.titleEn,item.city,item.address,item.university,item.name,item.email,item.phone,item.ownerName,item.tenantName,item.apartmentTitle,item.subject,item.userName,item.userId,item.kind];if(search&&!fields.some(v=>String(v||'').toLowerCase().includes(search)))return false;
  if(tab==='identity')return item.kycStatus!=='notSubmitted'&&item.kycStatus&&(filter==='all'||item.kycStatus===filter);
  if(filter==='all')return true;
@@ -251,17 +302,40 @@ function selectedData(tab){const data=state[tab==='identity'?'users':tab]||[];co
  if(tab==='users')return filter==='trusted'?item.trustedOwner:filter==='staff'?item.supportAccess:filter==='founders'?!!item.founderNo:filter==='suspended'?item.status==='suspended':filter==='pending_owner'?item.role==='owner'&&item.status!=='rejected'&&(!item.isApproved||item.status==='pending_approval'):item.role===filter;
  if(tab==='banners')return filter==='enabled'?item.enabled:!item.enabled;
  if(tab==='agents')return true;
+ if(tab==='support'&&filter==='unclosed')return item.status!=='closed';
+ if(tab==='requests'&&filter==='open_reports')return item.kind==='report'&&!['completed','rejected'].includes(item.data.status);
  if(tab==='requests')return item.data.status===filter;
+ if(tab==='bookings'){
+  const start=item.startDate?.slice(0,10),end=item.endDate?.slice(0,10);
+  if(filter==='arrivals')return item.status==='مقبول'&&start===today;
+  if(filter==='departures')return item.status==='نشط'&&end===today;
+  if(filter==='overdue')return ['مقبول','نشط'].includes(item.status)&&!!end&&end<today;
+ }
  return item.status===filter;
  });}
-function table(head,rows){return `<div class="table-scroll"><table class="data-table"><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
-function renderList(tab){const list=selectedData(tab);$('count-'+tab).textContent=num(list.length)+' نتيجة';const content=$('content-'+tab);if(!list.length){content.innerHTML=empty();return;}
+function table(head,rows){
+ // Keep the same headings for screen readers and the compact mobile rows.
+ const body=rows.map(row=>{
+  let col=0;
+  return row.replace(/<td>/g,()=>`<td data-label="${esc(head[col++])}">`);
+ }).join('');
+ return `<div class="table-scroll"><table class="data-table"><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;}
+function renderList(tab){
+ const list=selectedData(tab);
+ if(tab==='support'&&selectedTicketId&&!list.some(t=>t.id===selectedTicketId)){
+  rememberTicketDraft();selectedTicketId=null;ticketLoadVersion++;
+ }
+ $('count-'+tab).textContent=num(list.length)+' نتيجة';const content=$('content-'+tab);const search=document.querySelector(`.list-search[data-list="${tab}"]`),filter=document.querySelector(`.list-filter[data-list="${tab}"]`);
+ const filtered=Boolean(search?.value.trim()||(filter&&filter.value!=='all'));
+ const clear=document.querySelector(`[data-clear-list="${tab}"]`);
+ if(clear)clear.hidden=!filtered;
+ if(!list.length){content.innerHTML=filtered?empty('لا توجد نتائج مطابقة','جرّب تغيير البحث أو عرض الكل.'):empty();return;}
  if(tab==='apartments')content.innerHTML=table(['العقار','المالك','سعر الإقامة','الحالة','الإدارة'],list.map(a=>`<tr><td><div class="cell-person">${safeImage(a.images?.[0])?`<img class="property-thumb" src="${safeImage(a.images[0])}" alt="">`:`<span class="stat-icon">${ico('building')}</span>`}<div><strong>${esc(a.title)}</strong><small>${esc(a.city)} · ${esc(a.address)}</small>${a.housingCategory==='students'?badge(a.listingType==='bed'?'سرير للطلاب':'شقة للطلاب','blue'):''}</div></div></td><td>${esc(a.ownerName)}</td><td><strong>${esc(listingPrice(a))}</strong></td><td>${badge(a.reviewStatus==='pending'?'قيد المراجعة':a.reviewStatus==='rejected'?'مرفوض':'معتمد للنشر',a.reviewStatus==='pending'?'warning':a.reviewStatus==='rejected'?'danger':'')}${badge(a.isAvailable?'متاح':'غير متاح',a.isAvailable?'':'neutral')}${badge(a.isVerified?'موثق':'غير موثق',a.isVerified?'':'warning')}${a.isFeatured?badge('مميز','blue'):''}</td><td><div class="row-actions">${btn(ico('eye'),'apartment',a.id,'subtle','aria-label="عرض تفاصيل العقار"')}${btn('حذف','deleteApartment',a.id,'subtle danger')}${a.reviewStatus==='pending'?btn('مراجعة للنشر','apartment',a.id,'primary'):a.reviewStatus==='approved'?btn(a.isVerified?'إلغاء التوثيق':'توثيق','verifyApartment',a.id)+btn(a.isFeatured?'إلغاء التمييز':'تمييز','featureApartment',a.id):''}</div></td></tr>`));
- if(tab==='bookings')content.innerHTML=table(['الحجز','العقار','المستأجر','القيمة','الحالة','التاريخ',''],list.map(b=>`<tr><td><small dir="ltr">#${esc(b.id.slice(0,10))}</small></td><td><strong>${esc(b.apartmentTitle)}</strong><small>${esc(b.periodType)} · ${num(b.guests)} ${b.listingType==='bed'?'سرير':'ضيف'}</small></td><td>${esc(b.tenantName)}</td><td>${money(b.totalAmount)}</td><td>${badge(b.status,['مقبول','نشط','منتهي'].includes(b.status)?'':b.status==='قيد الانتظار'?'warning':'danger')}</td><td>${date(b.createdAt)}</td><td>${btn('التفاصيل','booking',b.id)}</td></tr>`));
+ if(tab==='bookings')content.innerHTML=table(['الحجز','العقار','المستأجر','القيمة','الحالة','تاريخ الطلب',''],list.map(b=>`<tr><td><small dir="ltr">#${esc(b.id.slice(0,10))}</small></td><td><strong>${esc(b.apartmentTitle)}</strong><small>${esc(b.periodType)} · ${num(b.guests)} ${b.listingType==='bed'?'سرير':'ضيف'}</small></td><td>${esc(b.tenantName)}</td><td>${money(b.totalAmount)}</td><td>${badge(b.status,['مقبول','نشط','منتهي'].includes(b.status)?'':b.status==='قيد الانتظار'?'warning':'danger')}</td><td>${date(b.createdAt)}</td><td>${btn('التفاصيل','booking',b.id)}</td></tr>`));
  if(tab==='users'||tab==='identity')content.innerHTML=table(['المستخدم','نوع الحساب','مراجعة الهوية','حالة الحساب','الإدارة'],list.map(u=>`<tr><td>${person(u.name,u.email,u.photoUrl)}${u.trustedOwner?badge('#مالك موثوق',''):''}${u.supportAccess?badge('فريق الدعم','blue'):''}${u.founderNo?badge('★ مالك مؤسّس '+num(u.founderNo)+' من ١٠٠','warning'):''}<small dir="ltr">${esc(u.phone)}</small></td><td>${badge(roles[u.role]||u.role,u.role==='owner'?'blue':'neutral')}</td><td>${badge(kycLabels[u.kycStatus]||kycLabels.notSubmitted,u.kycStatus==='verified'?'':u.kycStatus==='rejected'?'danger':u.kycStatus==='pending'?'warning':'neutral')}</td><td>${badge(u.status==='suspended'?'محظور':u.status==='disabled'?'معطل':u.status==='active'?'نشط':u.status==='rejected'?'مرفوض':'بانتظار الاعتماد',u.status==='active'?'':['rejected','suspended','disabled'].includes(u.status)?'danger':'warning')}</td><td><div class="row-actions">${u.role==='owner'?btn('الشارات','badges',u.uid):u.role==='tenant'?btn(u.supportAccess?'سحب صلاحية الدعم':'منح صلاحية الدعم','toggleSupport',u.uid):''}${u.idFrontUrl?btn(u.kycStatus==='pending'?'مراجعة المستندات':'عرض المستندات','identity',u.uid):btn('التفاصيل','user',u.uid)}${u.role==='owner'&&u.status!=='suspended'?btn(u.isApproved?'تعليق المالك':'اعتماد المالك',u.isApproved?'rejectOwner':'approveOwner',u.uid):''}${u.role!=='admin'?btn(u.status==='suspended'?'رفع الحظر':'حظر',u.status==='suspended'?'unbanUser':'banUser',u.uid,'subtle danger')+btn('حذف','deleteUser',u.uid,'subtle danger'):''}</div></td></tr>`));
  if(tab==='support'){
   const previous=$('supportConversation');
-  if(selectedTicketId&&!list.some(t=>t.id===selectedTicketId)){selectedTicketId=null;ticketLoadVersion++;}
+
   content.innerHTML=`<div class="support-inbox ${selectedTicketId?'conversation-selected':''}"><div class="support-ticket-list" aria-label="محادثات الدعم">${list.map(t=>`<button class="support-ticket ${t.id===selectedTicketId?'active':''}" data-action="ticket" data-id="${esc(t.id)}"><span class="avatar">${esc((t.userName||'م').slice(0,1))}</span><span class="support-ticket-copy"><span><strong>${esc(t.userName)}</strong><time>${time(t.lastUpdatedAt)}</time></span><b>${esc(t.subject)}</b><small>${esc(t.lastMessage||'ابدأ المحادثة')}</small></span>${badge(ticketLabels[t.status]||t.status,t.status==='open'?'warning':'neutral')}</button>`).join('')}</div><div class="support-conversation" id="supportConversation">${empty('اختار محادثة للمتابعة','هتلاقي الرسائل هنا، وتقدر ترد أو تقفل المحادثة.')}</div></div>`;
   if(previous&&selectedTicketId)$('supportConversation').replaceWith(previous);
  }
@@ -270,7 +344,24 @@ function renderList(tab){const list=selectedData(tab);$('count-'+tab).textConten
  if(tab==='agents')content.innerHTML=table(['الموظف','حالة الحساب','الصلاحيات'],list.map(a=>`<tr><td>${person(a.name,a.email)}</td><td>${badge(a.status==='active'?'نشط':'غير نشط')}</td><td>${btn('سحب صلاحية الدعم','toggleSupport',a.uid)}</td></tr>`));
  if(tab==='banners')content.innerHTML='<div class="banner-grid">'+list.map(b=>`<article class="banner-card"><div class="banner-image"><img src="${safeImage(b.imageUrl)}" alt="">${badge(b.enabled?'نشطة':'متوقفة',b.enabled?'':'neutral')}</div><div class="banner-card-body"><h3>${esc(b.titleAr)}</h3><p>${esc(b.subtitleAr)}</p><div class="banner-meta"><span>${esc(b.rentType)}</span><span>ترتيب العرض ${num(b.sortOrder)}</span></div><div class="row-actions">${btn(ico('edit')+' تعديل','editBanner',b.id)}${btn(b.enabled?'إيقاف':'تفعيل','toggleBanner',b.id)}${btn('حذف','deleteBanner',b.id,'subtle danger')}</div></div></article>`).join('')+'</div>';
 }
-document.querySelectorAll('.list-search').forEach(input=>input.oninput=()=>renderList(input.dataset.list));document.querySelectorAll('.list-filter').forEach(select=>select.onchange=()=>renderList(select.dataset.list));
+document.querySelectorAll('.list-search').forEach(input=>{
+ const tab=input.dataset.list;
+ const clear=document.createElement('button');
+ clear.type='button';
+ clear.className='text-button reset-list';
+ clear.dataset.clearList=tab;
+ clear.textContent='عرض الكل';
+ clear.hidden=true;
+ clear.onclick=()=>{
+  input.value='';
+  const filter=document.querySelector(`.list-filter[data-list="${tab}"]`);
+  if(filter)filter.value='all';
+  renderList(tab);
+ };
+ $('count-'+tab).after(clear);
+ input.oninput=()=>renderList(tab);
+});
+document.querySelectorAll('.list-filter').forEach(select=>select.onchange=()=>renderList(select.dataset.list));
 function showDetail(title,body,eyebrow='تفاصيل من السيرفر'){releaseDetail();$('dialogTitle').textContent=title;$('dialogEyebrow').textContent=eyebrow;$('dialogBody').innerHTML=body;if(!$('detailDialog').open)$('detailDialog').showModal();}
 function releaseDetail(){detailGeneration++;detailUrls.forEach(url=>URL.revokeObjectURL(url));detailUrls=[];}
 $('detailDialog').addEventListener('close',()=>{if(!$('detailDialog').open)clearDetail();});
@@ -341,7 +432,7 @@ $('discoveryForm').addEventListener('click',event=>{const button=event.target.cl
 $('discoveryDiscard').onclick=()=>{if(!discoveryBusy)loadDiscoverySettings(discoverySettings,{force:true});};
 $('discoveryForm').onsubmit=async event=>{event.preventDefault();if(discoveryBusy||!discoveryReady||!discoveryIsDirty())return;discoveryBusy=true;$('discoveryError').textContent='';renderDiscoveryEditor();try{const data={...discoveryDraft};for(const field of discoveryFields){const file=$(discoveryNodes[field].upload).files[0];if(file){data[field]=await uploadAdminImage(file);if(field==='homeHeroImageUrl'){clearHeroGallery();heroGallery=[{url:data[field]}];}}}data.homeHeroImageUrls=[];for(const item of heroGallery){if(item.file){const url=await uploadAdminImage(item.file);URL.revokeObjectURL(item.url);item.url=url;delete item.file;}data.homeHeroImageUrls.push(item.url);}data.homeHeroImageUrl=data.homeHeroImageUrls[0]||'';const saved=await api('/admin/discovery/settings',{method:'PUT',data});loadDiscoverySettings(saved,{force:true});toast('تم تحديث صور ونصوص الرئيسية');}catch(error){$('discoveryError').textContent=friendly(error);}finally{discoveryBusy=false;renderDiscoveryEditor();}};
 
-function loadGreetingSettings(g){const form=$('greetingForm');if(!form)return;form.elements.greetingTitleAr.value=g?.titleAr||'أهلاً بك';form.elements.greetingTitleEn.value=g?.titleEn||'Welcome';form.elements.greetingSubtitleAr.value=g?.subtitleAr||'وين ودّك تسافر؟';form.elements.greetingSubtitleEn.value=g?.subtitleEn||'Where would you like to travel?';$('greetingError').textContent='';}
+function loadGreetingSettings(g){const form=$('greetingForm');if(!form)return;form.elements.greetingTitleAr.value=g?.titleAr||'أهلاً بك';form.elements.greetingTitleEn.value=g?.titleEn||'Welcome';form.elements.greetingSubtitleAr.value=g?.subtitleAr||'بتدور على سكن فين؟';form.elements.greetingSubtitleEn.value=g?.subtitleEn||'Where do you want to live?';$('greetingError').textContent='';}
 if($('greetingForm')){$('greetingForm').onsubmit=async event=>{event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;$('greetingError').textContent='';try{const data={titleAr:form.elements.greetingTitleAr.value.trim(),titleEn:form.elements.greetingTitleEn.value.trim(),subtitleAr:form.elements.greetingSubtitleAr.value.trim(),subtitleEn:form.elements.greetingSubtitleEn.value.trim()};await api('/admin/greeting',{method:'PUT',data});toast('تم حفظ نصوص الترحيب بنجاح');}catch(e){$('greetingError').textContent=friendly(e);}finally{button.disabled=false;}};}
 
 function editBanner(id=''){const b=find('banners',id),form=$('bannerForm');form.reset();form.elements.id.value=b?.id||'';for(const key of ['titleAr','titleEn','subtitleAr','subtitleEn','imageUrl'])form.elements[key].value=b?.[key]||'';form.elements.sortOrder.value=b?.sortOrder??state.banners.length;form.elements.rentType.value=b?.rentType||'شهري';form.elements.enabled.checked=b?.enabled??true;$('bannerError').textContent='';$('bannerPreview').hidden=!b;$('bannerPreview').src=b?.imageUrl?safeImage(b.imageUrl):'';$('bannerDialog').showModal();}
@@ -465,8 +556,11 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  $('detailDialog').close();toast('تم إبلاغ مقدّم الشكوى. حالة الحجز لم تتغير.');break;
  }
  case 'reports60':{
- const rows=state.stats?.bookingReport;
- if(!rows?.length){toast('حدّث لوحة المتابعة أولًا',true);return;}
+ const generation=sessionGeneration;
+ const {bookingReport:rows}=await api('/admin/overview');
+ if(generation!==sessionGeneration||currentTab!=='tools')return;
+ if(!rows?.length){toast('تعذّر تحميل التقرير. جرّب مرة تانية.',true);return;}
+ state.stats={...state.stats,bookingReport:rows};
  const months=rows.filter(r=>r.kind==='month').reverse();
  showDetail('حجوزات آخر ٦ شهور',`<div class="staff-compose company60">
  <p>الطلبات حسب تاريخ إنشائها بتوقيت القاهرة وحالتها الحالية. يشمل الإجمالي المقبول والنشط والمرفوض أيضًا.</p>
@@ -569,7 +663,16 @@ async function action(name,id,element){const encoded=encodeURIComponent(id);swit
  case 'request':{const r=find('requests',id);showDetail(kindLabels[r.kind]||'طلب خدمة',`<div class="detail-grid">${detail('المستخدم',r.userId)}${detail('تاريخ الطلب',date(r.createdAt))}${r.kind==='financing'?detail('قيمة الإيجار',money(r.data.totalRent))+detail('عدد الشهور',num(r.data.months)):detail('الملاحظات',r.data.notes||r.data.message||'—')}</div>${r.kind==='financing'?'<div class="notice"><p>هذا طلب اهتمام بالتمويل، وليس موافقة ائتمانية.</p></div>':''}<label>حالة المتابعة<select id="requestStatus">${Object.entries(requestLabels).map(([key,label])=>`<option value="${key}" ${key===r.data.status?'selected':''}>${label}</option>`).join('')}</select></label><div class="dialog-actions">${btn('حفظ المتابعة','saveRequest',id,'primary')}</div>`,'متابعة الطلب');break;}
  case 'saveRequest':await mutation('/requests/'+encoded+'/status','PATCH',{status:$('requestStatus').value});$('detailDialog').close();break;
 }}
-document.addEventListener('click',async event=>{const close=event.target.closest('[data-close]');if(close){$(close.dataset.close).close();return;}const theme=event.target.closest('button[data-theme]');if(theme){setTheme(theme.dataset.theme);savePreference('theme',theme.dataset.theme);return;}const nav=event.target.closest('[data-tab]');if(nav){if(nav.dataset.dispute){try{await action('disputes59','',nav);}catch(error){toast(friendly(error),true);}return;}await switchTab(nav.dataset.tab);if(nav.dataset.ticket&&adminToken&&currentTab==="support"){try{await openTicket(nav.dataset.ticket);}catch(error){toast(friendly(error),true);}}if(nav.dataset.property){try{await action('apartment',nav.dataset.property,nav);}catch(error){toast(friendly(error),true);}}return;}const button=event.target.closest('[data-action]');if(!button||button.disabled)return;button.disabled=true;try{await action(button.dataset.action,button.dataset.id||'',button);}catch(error){toast(friendly(error),true);}finally{button.disabled=false;}});
+document.addEventListener('click',async event=>{const close=event.target.closest('[data-close]');if(close){$(close.dataset.close).close();return;}const theme=event.target.closest('button[data-theme]');if(theme){setTheme(theme.dataset.theme);savePreference('theme',theme.dataset.theme);return;}const nav=event.target.closest('[data-tab]');if(nav){if(nav.dataset.dispute){try{await action('disputes59','',nav);}catch(error){toast(friendly(error),true);}return;}
+ if(nav.dataset.filter){
+  if(nav.dataset.tab==='support'&&selectedTicketId){
+   rememberTicketDraft();selectedTicketId=null;ticketLoadVersion++;
+  }
+  const section=$('page-'+nav.dataset.tab);
+  section.querySelector('.list-search').value='';
+  section.querySelector('.list-filter').value=nav.dataset.filter;
+ }
+ await switchTab(nav.dataset.tab);if(nav.dataset.ticket&&adminToken&&currentTab==="support"){try{await openTicket(nav.dataset.ticket);}catch(error){toast(friendly(error),true);}}if(nav.dataset.property){try{await action('apartment',nav.dataset.property,nav);}catch(error){toast(friendly(error),true);}}return;}const button=event.target.closest('[data-action]');if(!button||button.disabled)return;button.disabled=true;try{await action(button.dataset.action,button.dataset.id||'',button);}catch(error){toast(friendly(error),true);}finally{button.disabled=false;}});
 document.addEventListener('submit',async event=>{if(event.target.id!=='ticketReply')return;event.preventDefault();const form=event.target,button=form.querySelector('[type=submit]');button.disabled=true;try{await api('/support/tickets/'+encodeURIComponent(form.dataset.id)+'/messages',{method:'POST',data:{text:form.elements.text.value.trim()}});ticketDrafts.delete(form.dataset.id);form.elements.text.value='';await openTicket(form.dataset.id);toast('تم إرسال الرد');await refresh();}catch(error){form.querySelector('.form-error').textContent=friendly(error);}finally{button.disabled=false;}});
 window.addEventListener('unhandledrejection',event=>{event.preventDefault();toast(friendly(event.reason),true);});
 
@@ -586,7 +689,9 @@ async function openAdminSession(data){const form=$('loginForm');if(data.role!=='
  if(!response.ok||!(await response.json()).support)throw new Error('الحساب ده مش ضمن فريق الإدارة أو الدعم');
  data.role='support';
 }
-$('appShell').classList.toggle('support-only',data.role==='support');adminToken=data.token;adminUser={uid:data.uid,name:data.name,email:data.email,role:data.role};form.password.value='';$('loginScreen').hidden=true;$('appShell').hidden=false;$('adminName').textContent=data.name||'مدير المنصة';$('adminInitial').textContent=$('topbarInitial').textContent=(data.name||'م').trim().slice(0,1);$('sessionEmail').textContent=data.email;$('sessionName').textContent=data.name||'مدير المنصة';$('sessionInitial').textContent=(data.name||'م').trim().slice(0,1);$('serverAddress').textContent=devBase;await switchTab(Object.hasOwn(labels,location.hash.slice(1))?location.hash.slice(1):'dashboard');await pollAlerts();}
+$('appShell').classList.toggle('support-only',data.role==='support');
+$('adminRole').textContent=data.role==='support'?'فريق الدعم':'حساب إدارة';
+adminToken=data.token;adminUser={uid:data.uid,name:data.name,email:data.email,role:data.role};form.password.value='';$('loginScreen').hidden=true;$('appShell').hidden=false;$('adminName').textContent=data.name||'مدير المنصة';$('adminInitial').textContent=$('topbarInitial').textContent=(data.name||'م').trim().slice(0,1);$('sessionEmail').textContent=data.email;$('sessionName').textContent=data.name||'مدير المنصة';$('sessionInitial').textContent=(data.name||'م').trim().slice(0,1);$('serverAddress').textContent=devBase;await switchTab(Object.hasOwn(labels,location.hash.slice(1))?location.hash.slice(1):'dashboard');await pollAlerts();}
 (() => {
   const callback = new URL('/admin/', location.origin).href;
   const key = 'sb_publishable_HYvFenywcLJu6tq4ieFk3A_Xk65gEBS';
